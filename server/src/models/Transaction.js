@@ -13,6 +13,7 @@ const transactionSchema = new mongoose.Schema({
   },
   transactionId: {
     type: String,
+    trim: true,
     required: true,
   },
   date: {
@@ -22,6 +23,7 @@ const transactionSchema = new mongoose.Schema({
   },
   merchant: {
     type: String,
+    trim: true,
     required: true,
   },
   mcc: {
@@ -35,6 +37,7 @@ const transactionSchema = new mongoose.Schema({
   },
   amount: {
     type: Number,
+    validate: Number.isFinite,
     required: true,
   },
   currency: {
@@ -43,6 +46,7 @@ const transactionSchema = new mongoose.Schema({
   },
   amountUSD: {
     type: Number,
+    validate: Number.isFinite,
     required: true,
   },
   mappedBenefitId: {
@@ -51,6 +55,8 @@ const transactionSchema = new mongoose.Schema({
   },
   benefitCreditApplied: {
     type: Number,
+    validate: Number.isFinite,
+    min: 0,
     default: 0,
   },
   isProtectionEligible: {
@@ -67,6 +73,9 @@ const transactionSchema = new mongoose.Schema({
     default: 'settled',
   },
 });
+
+transactionSchema.index({ userId: 1, date: -1 });
+transactionSchema.index({ userCardId: 1, transactionId: 1 }, { unique: true });
 
 module.exports = mongoose.model('Transaction', transactionSchema);
 

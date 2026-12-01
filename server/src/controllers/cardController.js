@@ -36,7 +36,7 @@ const getUserCards = async (req, res, next) => {
     let userCards;
 
     if (isConnected) {
-      userCards = await UserCard.find({ userId: req.user._id }).populate('cardId');
+      userCards = await UserCard.find({ userId: req.user._id, status: { $ne: 'cancelled' } }).populate('cardId');
     } else {
       userCards = inMemoryStore.getUserCards(req.user._id);
     }
@@ -65,6 +65,9 @@ const addUserCard = async (req, res, next) => {
 
     let enrolledCard;
     if (isConnected) {
+      if (!(await Card.exists({ _id: cardId }))) {
+        return res.status(404).json({ success: false, message: 'Catalog card not found.' });
+      }
       enrolledCard = await UserCard.create({
         userId: req.user._id,
         cardId,
@@ -73,14 +76,17 @@ const addUserCard = async (req, res, next) => {
       });
       enrolledCard = await enrolledCard.populate('cardId');
     } else {
+      const card = inMemoryStore.findCardById(cardId);
+      if (!card) {
+        return res.status(404).json({ success: false, message: 'Catalog card not found.' });
+      }
       enrolledCard = inMemoryStore.addUserCard({
         userId: req.user._id,
         cardId,
         lastFour: lastFour || '1234',
         customNickname: customNickname || '',
       });
-      const cardObj = inMemoryStore.findCardById(cardId);
-      enrolledCard.cardId = cardObj || cardId;
+      enrolledCard = { ...enrolledCard, cardId: card };
     }
 
     res.status(201).json({
@@ -102,12 +108,12 @@ const removeUserCard = async (req, res, next) => {
     const { isConnected } = getDbStatus();
 
     if (isConnected) {
-      await UserCard.findOneAndDelete({ _id: id, userId: req.user._id });
+      await UserCard.updateOne({ _id: id, userId: req.user._id }, { status: 'cancelled' });
     } else {
       const idx = inMemoryStore.userCards.findIndex(
         uc => uc._id.toString() === id.toString() && uc.userId.toString() === req.user._id.toString()
       );
-      if (idx !== -1) inMemoryStore.userCards.splice(idx, 1);
+      if (idx !== -1) inMemoryStore.userCards[idx].status = 'cancelled';
     }
 
     res.status(200).json({

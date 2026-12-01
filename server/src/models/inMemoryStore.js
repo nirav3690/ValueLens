@@ -87,7 +87,7 @@ class InMemoryStore {
   }
 
   getUserCards(userId) {
-    const userCards = this.userCards.filter(uc => uc.userId.toString() === userId.toString());
+    const userCards = this.userCards.filter(uc => uc.userId.toString() === userId.toString() && uc.status !== 'cancelled');
     return userCards.map(uc => {
       const card = this.findCardById(uc.cardId);
       return {
