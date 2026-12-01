@@ -1,0 +1,288 @@
+{
+  "info": {
+    "name": "ValueLens REST API Collection",
+    "_postman_id": "valuelens-api-nirav-2026",
+    "description": "Comprehensive Postman Collection for ValueLens Credit Card Benefit Underutilization Analytics Engine.\nDeveloped by Nirav (Backend & Analytics Lead).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api",
+      "type": "string"
+    },
+    {
+      "key": "authToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userCardId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "2. Auth - Register User",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var jsonData = pm.response.json();",
+              "if (jsonData.token) {",
+              "    pm.collectionVariables.set('authToken', jsonData.token);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Nirav User\",\n  \"email\": \"nirav@example.com\",\n  \"password\": \"Password123!\",\n  \"preferredCurrency\": \"USD\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/register",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "register"]
+        }
+      }
+    },
+    {
+      "name": "3. Auth - Login User",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var jsonData = pm.response.json();",
+              "if (jsonData.token) {",
+              "    pm.collectionVariables.set('authToken', jsonData.token);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"nirav@example.com\",\n  \"password\": \"Password123!\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "4. Auth - Get Profile (Me)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/me",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "me"]
+        }
+      }
+    },
+    {
+      "name": "5. Cards - Get Master Catalog",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/cards",
+          "host": ["{{baseUrl}}"],
+          "path": ["cards"]
+        }
+      }
+    },
+    {
+      "name": "6. Cards - Enroll Card to Portfolio",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var jsonData = pm.response.json();",
+              "if (jsonData.data && jsonData.data._id) {",
+              "    pm.collectionVariables.set('userCardId', jsonData.data._id);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cardId\": \"card_mock_id_or_mongo_id\",\n  \"lastFour\": \"4321\",\n  \"customNickname\": \"Primary Travel Card\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/cards/my-cards",
+          "host": ["{{baseUrl}}"],
+          "path": ["cards", "my-cards"]
+        }
+      }
+    },
+    {
+      "name": "7. Cards - Get User Cards",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/cards/my-cards",
+          "host": ["{{baseUrl}}"],
+          "path": ["cards", "my-cards"]
+        }
+      }
+    },
+    {
+      "name": "8. Transactions - Ingest & Auto-Map",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userCardId\": \"{{userCardId}}\",\n  \"merchant\": \"DoorDash Delivery\",\n  \"mcc\": \"5812\",\n  \"category\": \"dining\",\n  \"amount\": 42.00,\n  \"currency\": \"USD\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/transactions",
+          "host": ["{{baseUrl}}"],
+          "path": ["transactions"]
+        }
+      }
+    },
+    {
+      "name": "9. Transactions - Batch Import",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"transactions\": [\n    {\n      \"merchant\": \"Delta Air Lines\",\n      \"mcc\": \"4511\",\n      \"category\": \"travel\",\n      \"amount\": 280.00,\n      \"currency\": \"USD\"\n    },\n    {\n      \"merchant\": \"Apple Store\",\n      \"mcc\": \"5732\",\n      \"category\": \"electronics\",\n      \"amount\": 999.00,\n      \"currency\": \"USD\"\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/transactions/batch",
+          "host": ["{{baseUrl}}"],
+          "path": ["transactions", "batch"]
+        }
+      }
+    },
+    {
+      "name": "10. Analytics - Underutilization Report (USD)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/analytics/underutilization",
+          "host": ["{{baseUrl}}"],
+          "path": ["analytics", "underutilization"]
+        }
+      }
+    },
+    {
+      "name": "11. Analytics - Underutilization Report (INR)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/analytics/underutilization?currency=INR",
+          "host": ["{{baseUrl}}"],
+          "path": ["analytics", "underutilization"],
+          "query": [
+            { "key": "currency", "value": "INR" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "12. Analytics - Airport Lounge Visits",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/analytics/lounges",
+          "host": ["{{baseUrl}}"],
+          "path": ["analytics", "lounges"]
+        }
+      }
+    },
+    {
+      "name": "13. Analytics - Purchase Protections",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/analytics/protections",
+          "host": ["{{baseUrl}}"],
+          "path": ["analytics", "protections"]
+        }
+      }
+    },
+    {
+      "name": "14. Nudges - Get Personalized Engagement Prompts",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/nudges",
+          "host": ["{{baseUrl}}"],
+          "path": ["nudges"]
+        }
+      }
+    }
+  ]
+}
+

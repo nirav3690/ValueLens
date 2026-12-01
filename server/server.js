@@ -1,0 +1,82 @@
+const express = require('express');
+const cors = require('cors');
+const dotenv = require('dotenv');
+const { connectDB, getDbStatus } = require('./src/config/db');
+const errorHandler = require('./src/middleware/errorHandler');
+const inMemoryStore = require('./src/models/inMemoryStore');
+const { SEED_CARDS } = require('./src/data/seedData');
+
+// Load environment variables
+dotenv.config();
+
+const app = express();
+
+// Middlewares
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Populate in-memory seed catalog so endpoints have data immediately
+for (const card of SEED_CARDS) {
+  inMemoryStore.createCard(card);
+}
+
+// Routes
+const authRoutes = require('./src/routes/authRoutes');
+const cardRoutes = require('./src/routes/cardRoutes');
+const transactionRoutes = require('./src/routes/transactionRoutes');
+const analyticsRoutes = require('./src/routes/analyticsRoutes');
+const nudgeRoutes = require('./src/routes/nudgeRoutes');
+
+app.use('/api/auth', authRoutes);
+app.use('/api/cards', cardRoutes);
+app.use('/api/transactions', transactionRoutes);
+app.use('/api/analytics', analyticsRoutes);
+app.use('/api/nudges', nudgeRoutes);
+
+// Health & System Status Endpoint
+app.get('/api/health', (req, res) => {
+  const dbStatus = getDbStatus();
+  res.status(200).json({
+    status: 'healthy',
+    service: 'ValueLens Analytics & Backend Engine',
+    moduleOwner: 'Nirav (Backend & Analytics)',
+    database: dbStatus,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Root welcome endpoint
+app.get('/', (req, res) => {
+  res.json({
+    message: 'Welcome to ValueLens API Engine - Benefit Underutilization Analytics',
+    documentation: '/api/health',
+    version: '1.0.0',
+  });
+});
+
+// Catch-all 404
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: `API endpoint not found: ${req.method} ${req.originalUrl}`,
+  });
+});
+
+// Centralized Error Handler
+app.use(errorHandler);
+
+const PORT = process.env.PORT || 5000;
+
+// Start Server and initialize DB
+const server = app.listen(PORT, async () => {
+  console.log(`====================================================`);
+  console.log(`🚀 ValueLens Backend Engine listening on Port ${PORT}`);
+  console.log(`👤 Module Owner: Nirav (Backend & Analytics)`);
+  console.log(`📡 Health Check: http://localhost:${PORT}/api/health`);
+  console.log(`====================================================`);
+  await connectDB();
+});
+
+module.exports = { app, server };
+
