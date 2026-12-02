@@ -282,6 +282,23 @@
           "path": ["nudges"]
         }
       }
+    },
+    {
+      "name": "15. Analytics - Monthly Utilization History",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/analytics/history?months=6",
+          "host": ["{{baseUrl}}"],
+          "path": ["analytics", "history"],
+          "query": [
+            { "key": "months", "value": "6" }
+          ]
+        }
+      }
     }
   ]
 }

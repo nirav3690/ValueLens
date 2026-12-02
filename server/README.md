@@ -73,7 +73,8 @@ npm start
 | `POST` | `/api/transactions` | Bearer | Add single transaction & trigger auto-mapping |
 | `POST` | `/api/transactions/batch` | Bearer | Bulk upload transaction statement |
 | `GET` | `/api/transactions` | Bearer | Get transaction history with benefit match tags |
-| `GET` | `/api/analytics/underutilization`| Bearer | Get full dollar analytics (claimed vs. unclaimed) |
+| `GET` | `/api/analytics/underutilization`| Bearer | Get full dollar analytics (snapshot + `monthlyUtilization`) |
+| `GET` | `/api/analytics/history` | Bearer | Get monthly utilization history (`?months=6&currency=USD`) |
 | `GET` | `/api/analytics/lounges` | Bearer | Lounge pass count, value, and access status |
 | `GET` | `/api/analytics/protections` | Bearer | Active protected items & dollar coverage |
 | `GET` | `/api/nudges` | Bearer | Get personalized smart nudges sorted by urgency |

@@ -20,7 +20,7 @@ const getNudges = async (req, res, next) => {
     let claims;
 
     if (isConnected) {
-      userCards = await UserCard.find({ userId: req.user._id, status: 'active' }).populate('cardId');
+      userCards = await UserCard.find({ userId: req.user._id, status: { $ne: 'cancelled' } }).populate('cardId');
       transactions = await Transaction.find({ userId: req.user._id }).sort({ date: -1 });
       claims = await BenefitClaim.find({ userId: req.user._id });
     } else {

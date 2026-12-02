@@ -5,7 +5,169 @@
  * Computes ROI vs. annual fees and identifies the top value left on the table.
  */
 
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
+
+function getCycleStartUTC(resetPeriod, enrolledDate, year, monthIndex, effectiveEnd) {
+  if (resetPeriod === 'quarterly') {
+    const qStartMonth = Math.floor(monthIndex / 3) * 3;
+    return Date.UTC(year, qStartMonth, 1, 0, 0, 0, 0);
+  }
+  if (resetPeriod === 'card_anniversary' && enrolledDate) {
+    const enrolled = new Date(enrolledDate);
+    if (Number.isFinite(enrolled.getTime()) && enrolled.getTime() <= effectiveEnd.getTime()) {
+      const annivMonth = enrolled.getUTCMonth();
+      const annivDay = enrolled.getUTCDate();
+      let candidate = Date.UTC(year, annivMonth, annivDay, 0, 0, 0, 0);
+      if (candidate > effectiveEnd.getTime()) {
+        candidate = Date.UTC(year - 1, annivMonth, annivDay, 0, 0, 0, 0);
+      }
+      return candidate;
+    }
+  }
+  return Date.UTC(year, 0, 1, 0, 0, 0, 0);
+}
+
 class AnalyticsEngine {
+  /**
+   * Computes historical monthly utilization series (UTC month buckets) for a portfolio.
+   * Each month reflects active enrollments as of that month-end, cumulative cycle credits,
+   * lounge claims, and rolling 90-day purchase protection coverage.
+   */
+  calculateMonthlyUtilization(
+    userCards = [],
+    transactions = [],
+    claims = [],
+    exchangeRate = 1.0,
+    options = {}
+  ) {
+    if (!Array.isArray(userCards) || userCards.length === 0) {
+      return [];
+    }
+
+    const refDate = options.referenceDate ? new Date(options.referenceDate) : new Date();
+    const parsedCount = Number.parseInt(options.monthsCount, 10);
+    const monthsCount = Number.isFinite(parsedCount) ? Math.min(12, Math.max(1, parsedCount)) : 6;
+    const conv = (valUSD) => Math.round(valUSD * exchangeRate * 100) / 100;
+
+    // Precompute earliest observed activity timestamp per enrolled card
+    const cardEarliestMap = new Map();
+    for (const uc of userCards) {
+      const ucId = uc._id?.toString();
+      const timestamps = [];
+      if (uc.enrolledDate) {
+        const t = new Date(uc.enrolledDate).getTime();
+        if (Number.isFinite(t)) timestamps.push(t);
+      }
+      for (const tx of transactions) {
+        if (tx.userCardId?.toString() === ucId) {
+          const t = tx.date ? new Date(tx.date).getTime() : refDate.getTime();
+          if (Number.isFinite(t)) timestamps.push(t);
+        }
+      }
+      for (const claim of claims) {
+        if (claim.userCardId?.toString() === ucId && claim.cycleStart) {
+          const t = new Date(claim.cycleStart).getTime();
+          if (Number.isFinite(t)) timestamps.push(t);
+        }
+      }
+      cardEarliestMap.set(ucId, timestamps.length ? Math.min(...timestamps) : refDate.getTime());
+    }
+
+    const refYear = refDate.getUTCFullYear();
+    const refMonth = refDate.getUTCMonth();
+    const monthlySeries = [];
+
+    for (let offset = monthsCount - 1; offset >= 0; offset -= 1) {
+      const bucketDate = new Date(Date.UTC(refYear, refMonth - offset, 1, 0, 0, 0, 0));
+      const y = bucketDate.getUTCFullYear();
+      const m = bucketDate.getUTCMonth();
+      const monthStartMs = Date.UTC(y, m, 1, 0, 0, 0, 0);
+      const rawMonthEndMs = Date.UTC(y, m + 1, 1, 0, 0, 0, 0) - 1;
+      const effectiveEnd = new Date(Math.min(rawMonthEndMs, refDate.getTime()));
+      const effectiveEndMs = effectiveEnd.getTime();
+
+      let monthEntitledUSD = 0;
+      let monthClaimedUSD = 0;
+      let activeCardsInMonth = 0;
+
+      for (const uc of userCards) {
+        const ucId = uc._id?.toString();
+        const earliestActivityMs = cardEarliestMap.get(ucId) ?? refDate.getTime();
+        if (earliestActivityMs > effectiveEndMs) {
+          continue;
+        }
+        activeCardsInMonth += 1;
+
+        const benefits = uc.cardId?.benefits || [];
+        for (const benefit of benefits) {
+          const matchingClaim = claims.find((c) => {
+            if (c.userCardId?.toString() !== ucId || c.benefitId !== benefit.benefitId) return false;
+            const cStart = c.cycleStart ? new Date(c.cycleStart).getTime() : -Infinity;
+            const cEnd = c.cycleEnd ? new Date(c.cycleEnd).getTime() : Infinity;
+            return cStart <= effectiveEndMs && cEnd >= monthStartMs;
+          });
+
+          let entitled = 0;
+          let claimed = 0;
+
+          if (benefit.category === 'lounge_visit') {
+            const passValue = benefit.unitValueEquivalent || 35;
+            const totalPasses = benefit.totalUnits || 4;
+            const usedPasses = matchingClaim ? (matchingClaim.claimedUnits || 0) : 0;
+            entitled = totalPasses * passValue;
+            claimed = Math.min(usedPasses * passValue, entitled);
+          } else if (benefit.category === 'protection_coverage') {
+            entitled = benefit.dollarValueCap || 1000;
+            const windowStartMs = effectiveEndMs - NINETY_DAYS_MS;
+            const protectedValue = transactions
+              .filter((t) => {
+                if (t.userCardId?.toString() !== ucId || !t.isProtectionEligible) return false;
+                const txTime = t.date ? new Date(t.date).getTime() : refDate.getTime();
+                return Number.isFinite(txTime) && txTime >= windowStartMs && txTime <= effectiveEndMs;
+              })
+              .reduce((acc, t) => acc + (t.amountUSD || 0), 0);
+            claimed = Math.min(protectedValue, entitled);
+          } else {
+            entitled = benefit.dollarValueCap || 0;
+            if (matchingClaim) {
+              claimed = Math.min(matchingClaim.claimedValue || 0, entitled);
+            } else {
+              const cycleStartMs = getCycleStartUTC(benefit.resetPeriod, uc.enrolledDate, y, m, effectiveEnd);
+              const txSum = transactions
+                .filter((t) => {
+                  if (t.userCardId?.toString() !== ucId || t.mappedBenefitId !== benefit.benefitId) return false;
+                  const txTime = t.date ? new Date(t.date).getTime() : refDate.getTime();
+                  return Number.isFinite(txTime) && txTime >= cycleStartMs && txTime <= effectiveEndMs;
+                })
+                .reduce((acc, t) => acc + Math.max(0, t.benefitCreditApplied || 0), 0);
+              claimed = Math.min(txSum, entitled);
+            }
+          }
+
+          monthEntitledUSD += entitled;
+          monthClaimedUSD += claimed;
+        }
+      }
+
+      if (activeCardsInMonth === 0) {
+        continue;
+      }
+
+      const monthName = MONTH_NAMES[m];
+      monthlySeries.push({
+        monthKey: `${y}-${String(m + 1).padStart(2, '0')}`,
+        month: `${monthName} '${String(y).slice(-2)}`,
+        label: `${monthName} ${y}`,
+        entitled: conv(monthEntitledUSD),
+        claimed: conv(monthClaimedUSD),
+        rate: monthEntitledUSD > 0 ? Math.round((monthClaimedUSD / monthEntitledUSD) * 100) : 0,
+      });
+    }
+
+    return monthlySeries;
+  }
+
   /**
    * Calculates comprehensive underutilization analytics for a user's portfolio.
    * @param {Array} userCards - Active user cards with card definitions & benefits
@@ -13,8 +175,9 @@ class AnalyticsEngine {
    * @param {Array} claims - Existing claim tracking records
    * @param {String} targetCurrency - Preferred currency (default 'USD')
    * @param {Number} exchangeRate - Exchange rate from USD to target currency
+   * @param {Object} options - Optional { monthsCount, referenceDate }
    */
-  calculateUnderutilization(userCards = [], transactions = [], claims = [], targetCurrency = 'USD', exchangeRate = 1.0) {
+  calculateUnderutilization(userCards = [], transactions = [], claims = [], targetCurrency = 'USD', exchangeRate = 1.0, options = {}) {
     let totalAnnualFeesUSD = 0;
     let totalEntitledUSD = 0;
     let totalClaimedUSD = 0;
@@ -91,13 +254,13 @@ class AnalyticsEngine {
           entitled = benefit.dollarValueCap || 1000;
           
           // Find recent protected purchases within 90 days
-          const now = Date.now();
-          const ninetyDaysAgo = now - (90 * 24 * 60 * 60 * 1000);
-          const eligiblePurchases = transactions.filter(t => 
-            t.userCardId?.toString() === uc._id?.toString() &&
-            t.isProtectionEligible &&
-            new Date(t.date).getTime() >= ninetyDaysAgo
-          );
+          const now = options.referenceDate ? new Date(options.referenceDate).getTime() : Date.now();
+          const ninetyDaysAgo = now - NINETY_DAYS_MS;
+          const eligiblePurchases = transactions.filter(t => {
+            if (t.userCardId?.toString() !== uc._id?.toString() || !t.isProtectionEligible) return false;
+            const txTime = t.date ? new Date(t.date).getTime() : now;
+            return Number.isFinite(txTime) && txTime >= ninetyDaysAgo && txTime <= now;
+          });
 
           const protectedValue = eligiblePurchases.reduce((acc, t) => acc + (t.amountUSD || 0), 0);
           claimed = Math.min(protectedValue, entitled); // Value actively safeguarded
@@ -188,6 +351,13 @@ class AnalyticsEngine {
 
     // Apply currency conversion if requested
     const conv = (valUSD) => Math.round(valUSD * exchangeRate * 100) / 100;
+    const monthlyUtilization = this.calculateMonthlyUtilization(
+      userCards,
+      transactions,
+      claims,
+      exchangeRate,
+      options
+    );
 
     return {
       currency: targetCurrency,
@@ -222,6 +392,11 @@ class AnalyticsEngine {
           claimed: conv(categoryBreakdown.entertainment_credit.claimed),
           unclaimed: conv(categoryBreakdown.entertainment_credit.unclaimed),
         },
+        retail: {
+          entitled: conv(categoryBreakdown.retail_credit.entitled),
+          claimed: conv(categoryBreakdown.retail_credit.claimed),
+          unclaimed: conv(categoryBreakdown.retail_credit.unclaimed),
+        },
         lounges: {
           totalPasses: categoryBreakdown.lounge_visit.totalPasses,
           usedPasses: categoryBreakdown.lounge_visit.usedPasses,
@@ -234,6 +409,7 @@ class AnalyticsEngine {
           safeguardedCoverageValue: conv(categoryBreakdown.protection_coverage.claimed),
         },
       },
+      monthlyUtilization,
       topUnclaimedBenefits: topUnclaimed.map(b => ({
         ...b,
         entitled: conv(b.entitledUSD),

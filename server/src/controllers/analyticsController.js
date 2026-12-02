@@ -6,45 +6,88 @@ const analyticsEngine = require('../services/analyticsEngine');
 const currencyService = require('../services/currencyService');
 const { getDbStatus } = require('../config/db');
 
+async function loadUserPortfolioData(userId) {
+  const { isConnected } = getDbStatus();
+  if (isConnected) {
+    const [userCards, transactions, claims] = await Promise.all([
+      UserCard.find({ userId, status: { $ne: 'cancelled' } }).populate('cardId'),
+      Transaction.find({ userId }),
+      BenefitClaim.find({ userId }),
+    ]);
+    return { userCards, transactions, claims };
+  }
+  return {
+    userCards: inMemoryStore.getUserCards(userId),
+    transactions: inMemoryStore.getUserTransactions(userId),
+    claims: inMemoryStore.getClaimsForUser(userId),
+  };
+}
+
+function parseMonthsCount(rawMonths) {
+  const parsed = Number.parseInt(rawMonths, 10);
+  return Number.isFinite(parsed) ? Math.min(12, Math.max(1, parsed)) : 6;
+}
+
 // @desc    Get complete underutilization analytics summary
 // @route   GET /api/analytics/underutilization
 // @access  Private
 const getUnderutilization = async (req, res, next) => {
   try {
-    const { isConnected } = getDbStatus();
-    const targetCurrency = req.query.currency || req.user.preferredCurrency || 'USD';
+    const targetCurrency = (req.query.currency || req.user.preferredCurrency || 'USD').toUpperCase();
+    const monthsCount = parseMonthsCount(req.query.months);
 
-    // 1. Fetch user's cards
-    let userCards;
-    let transactions;
-    let claims;
-
-    if (isConnected) {
-      userCards = await UserCard.find({ userId: req.user._id, status: 'active' }).populate('cardId');
-      transactions = await Transaction.find({ userId: req.user._id });
-      claims = await BenefitClaim.find({ userId: req.user._id });
-    } else {
-      userCards = inMemoryStore.getUserCards(req.user._id);
-      transactions = inMemoryStore.getUserTransactions(req.user._id);
-      claims = inMemoryStore.getClaimsForUser(req.user._id);
-    }
+    // 1. Fetch user's cards, transactions, and claims
+    const { userCards, transactions, claims } = await loadUserPortfolioData(req.user._id);
 
     // 2. Fetch exchange rate for target currency
     const rates = await currencyService.getSupportedRates();
-    const rate = rates[targetCurrency.toUpperCase()] || 1.0;
+    const rate = rates[targetCurrency] || 1.0;
 
     // 3. Run Analytics Engine
     const analytics = analyticsEngine.calculateUnderutilization(
       userCards,
       transactions,
       claims,
-      targetCurrency.toUpperCase(),
-      rate
+      targetCurrency,
+      rate,
+      { monthsCount }
     );
 
     res.status(200).json({
       success: true,
       analytics,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Get monthly benefit utilization history series
+// @route   GET /api/analytics/history
+// @access  Private
+const getMonthlyHistory = async (req, res, next) => {
+  try {
+    const targetCurrency = (req.query.currency || req.user.preferredCurrency || 'USD').toUpperCase();
+    const monthsCount = parseMonthsCount(req.query.months);
+
+    const { userCards, transactions, claims } = await loadUserPortfolioData(req.user._id);
+    const rates = await currencyService.getSupportedRates();
+    const rate = rates[targetCurrency] || 1.0;
+
+    const monthlyUtilization = analyticsEngine.calculateMonthlyUtilization(
+      userCards,
+      transactions,
+      claims,
+      rate,
+      { monthsCount }
+    );
+
+    res.status(200).json({
+      success: true,
+      currency: targetCurrency,
+      exchangeRate: rate,
+      monthsCount,
+      monthlyUtilization,
     });
   } catch (err) {
     next(err);
@@ -136,6 +179,7 @@ const getProtectionSummary = async (req, res, next) => {
 
 module.exports = {
   getUnderutilization,
+  getMonthlyHistory,
   getLoungeStatus,
   getProtectionSummary,
 };

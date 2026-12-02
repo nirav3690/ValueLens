@@ -131,12 +131,39 @@ const runApiTests = async () => {
     // 10. Compute Underutilization Analytics
     const analyticsRes = await axios.get(`${baseUrl}/analytics/underutilization`, authHeaders);
     const summary = analyticsRes.data.analytics.summary;
+    const monthly = analyticsRes.data.analytics.monthlyUtilization;
+    if (!Array.isArray(monthly) || monthly.length === 0) {
+      throw new Error('Expected analytics.monthlyUtilization to contain at least one month');
+    }
     console.log('✓ 10. Underutilization Analytics Engine Result:', {
       entitled: `$${summary.totalEntitledValue}`,
       claimed: `$${summary.totalClaimedValue}`,
       unclaimed: `$${summary.totalUnclaimedValue}`,
       utilizationRate: `${summary.overallUtilizationPercentage}%`,
       netValueVsFee: `$${summary.netPortfolioValue}`,
+      monthlyPoints: monthly.length,
+    });
+
+    // 10b. Standalone Monthly History Endpoint + Refund Guard
+    const refundRes = await axios.post(`${baseUrl}/transactions`, {
+      userCardId,
+      merchant: 'DoorDash Refund',
+      mcc: '5812',
+      category: 'dining',
+      amount: -15.00,
+      currency: 'USD',
+    }, authHeaders);
+    if (refundRes.data.transaction.benefitCreditApplied !== 0) {
+      throw new Error('Expected refund transaction to apply 0 benefit credit');
+    }
+    const historyRes = await axios.get(`${baseUrl}/analytics/history?months=6&currency=INR`, authHeaders);
+    if (!Array.isArray(historyRes.data.monthlyUtilization) || historyRes.data.currency !== 'INR') {
+      throw new Error('Expected GET /api/analytics/history to return INR monthly series');
+    }
+    console.log('✓ 10b. Monthly History Endpoint & Refund Guard verified:', {
+      currency: historyRes.data.currency,
+      monthsReturned: historyRes.data.monthlyUtilization.length,
+      latestRate: `${historyRes.data.monthlyUtilization.at(-1)?.rate}%`,
     });
 
     // 11. Currency Conversion in Analytics (INR)

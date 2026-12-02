@@ -43,7 +43,8 @@ class MappingEngine {
     const merchantLower = (transaction.merchant || '').toLowerCase();
     const mcc = transaction.mcc || '';
     const txCategory = transaction.category || (MCC_REGISTRY[mcc] ? MCC_REGISTRY[mcc].category : 'general');
-    const amountUSD = transaction.amountUSD || transaction.amount || 0;
+    const rawAmountUSD = transaction.amountUSD ?? transaction.amount ?? 0;
+    const amountUSD = Number.isFinite(Number(rawAmountUSD)) ? Number(rawAmountUSD) : 0;
 
     let bestMatch = null;
     let highestConfidence = 0;
@@ -51,7 +52,22 @@ class MappingEngine {
     let isProtection = false;
     let protectionReason = '';
 
-    // 1. Check for Purchase Protection eligibility (electronics/appliances > $50)
+    // Refunds, reversals, and zero-amount authorizations never grant statement credits or protection
+    if (amountUSD <= 0) {
+      return {
+        transactionId: transaction.transactionId || transaction._id,
+        merchant: transaction.merchant,
+        amountUSD,
+        category: txCategory,
+        matchedBenefit: null,
+        benefitCreditApplied: 0,
+        isProtectionEligible: false,
+        protectionDetails: null,
+        mappedAt: new Date(),
+      };
+    }
+
+    // 1. Check for Purchase Protection eligibility (electronics/appliances >= $50)
     const isHighValueDurable = (txCategory === 'electronics' || mcc === '5732' || 
       /apple|best buy|samsung|sony|dell|laptop|camera|bose|gadget/i.test(merchantLower)) && amountUSD >= 50;
     
