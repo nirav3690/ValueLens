@@ -22,13 +22,21 @@ const benefitClaimSchema = new mongoose.Schema({
   cycleEnd: {
     type: Date,
     required: true,
+    validate: {
+      validator(end) { return end >= this.cycleStart; },
+      message: 'Cycle end must be on or after cycle start.',
+    },
   },
   claimedValue: {
     type: Number,
+    min: 0,
+    validate: Number.isFinite,
     default: 0,
   },
   claimedUnits: {
     type: Number,
+    min: 0,
+    validate: Number.isFinite,
     default: 0,
   },
   transactionIds: [{
@@ -40,6 +48,8 @@ const benefitClaimSchema = new mongoose.Schema({
     default: Date.now,
   },
 });
+
+benefitClaimSchema.index({ userId: 1 });
 
 module.exports = mongoose.model('BenefitClaim', benefitClaimSchema);
 

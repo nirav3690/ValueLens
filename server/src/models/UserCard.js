@@ -34,5 +34,7 @@ const userCardSchema = new mongoose.Schema({
   },
 });
 
+userCardSchema.index({ userId: 1, status: 1 });
+
 module.exports = mongoose.model('UserCard', userCardSchema);
 

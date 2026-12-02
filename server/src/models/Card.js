@@ -24,6 +24,8 @@ const benefitSubSchema = new mongoose.Schema({
   },
   dollarValueCap: {
     type: Number,
+    min: 0,
+    validate: Number.isFinite,
     required: true,
     default: 0,
   },
@@ -34,10 +36,14 @@ const benefitSubSchema = new mongoose.Schema({
   },
   totalUnits: {
     type: Number,
+    min: 0,
+    validate: Number.isFinite,
     default: 1,
   },
   unitValueEquivalent: {
     type: Number,
+    min: 0,
+    validate: Number.isFinite,
     default: 1, // e.g. $35 per lounge visit, or 1:1 for dollar credits
   },
   resetPeriod: {
@@ -49,7 +55,7 @@ const benefitSubSchema = new mongoose.Schema({
     mccCodes: [{ type: String }],
     merchantKeywords: [{ type: String }],
     eligibleCategories: [{ type: String }],
-    minTransactionAmount: { type: Number, default: 0 },
+    minTransactionAmount: { type: Number, min: 0, validate: Number.isFinite, default: 0 },
   },
   description: { type: String, default: '' },
   instructions: { type: String, default: '' },
@@ -72,6 +78,8 @@ const cardSchema = new mongoose.Schema({
   },
   annualFee: {
     type: Number,
+    min: 0,
+    validate: Number.isFinite,
     default: 0,
   },
   tier: {
@@ -83,7 +91,13 @@ const cardSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
-  benefits: [benefitSubSchema],
+  benefits: {
+    type: [benefitSubSchema],
+    validate: {
+      validator: benefits => new Set(benefits.map(benefit => benefit.benefitId)).size === benefits.length,
+      message: 'Benefit IDs must be unique within a card.',
+    },
+  },
   createdAt: {
     type: Date,
     default: Date.now,

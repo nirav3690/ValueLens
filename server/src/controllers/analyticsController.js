@@ -103,7 +103,7 @@ const getLoungeStatus = async (req, res, next) => {
     let userCards;
 
     if (isConnected) {
-      userCards = await UserCard.find({ userId: req.user._id }).populate('cardId');
+      userCards = await UserCard.find({ userId: req.user._id, status: { $ne: 'cancelled' } }).populate('cardId');
     } else {
       userCards = inMemoryStore.getUserCards(req.user._id);
     }

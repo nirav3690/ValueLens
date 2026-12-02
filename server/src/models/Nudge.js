@@ -64,5 +64,7 @@ const nudgeSchema = new mongoose.Schema({
   },
 });
 
+nudgeSchema.index({ userId: 1, title: 1 });
+
 module.exports = mongoose.model('Nudge', nudgeSchema);
 

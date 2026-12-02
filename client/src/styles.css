@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", sans-serif;
+  --color-ink: #102433;
+  --color-muted: #506372;
+  --color-brand: #126451;
+  --color-line: #dde5e3;
+}
+
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #f4f7f6; color: var(--color-ink); }
+button, a { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid #1b8a70; outline-offset: 3px; }
+section[id] { scroll-margin-top: 1rem; }
+.recharts-default-tooltip { border-radius: .65rem; box-shadow: 0 5px 22px #0f2c2212; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

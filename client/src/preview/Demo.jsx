@@ -1,0 +1,12 @@
+import { useState } from 'react'
+import { Dashboard } from '../dashboard/Dashboard.jsx'
+import { dashboardDemo } from '../data/dashboardDemo.js'
+
+export default function Demo() {
+  const [state, setState] = useState(new URLSearchParams(window.location.search).get('state') || 'ready')
+  const data = state === 'ready' ? dashboardDemo : state === 'missing' ? {
+    currency: dashboardDemo.currency,
+    summary: { totalEntitledValue: 0, totalClaimedValue: 0, totalUnclaimedValue: 0 },
+  } : undefined
+  return <Dashboard data={data} status={state === 'missing' ? 'ready' : state} name="Akshay" demo onRetry={() => setState('ready')} />
+}

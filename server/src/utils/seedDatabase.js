@@ -3,7 +3,7 @@ const dotenv = require('dotenv');
 const Card = require('../models/Card');
 const inMemoryStore = require('../models/inMemoryStore');
 const { SEED_CARDS } = require('../data/seedData');
-const { connectDB, getDbStatus } = require('../config/db');
+const { connectDB } = require('../config/db');
 
 dotenv.config();
 
@@ -12,13 +12,23 @@ const seedCatalog = async () => {
 
   if (isConnected) {
     try {
-      await Card.deleteMany();
-      const inserted = await Card.insertMany(SEED_CARDS);
-      console.log(`✓ [Seed] Successfully seeded ${inserted.length} credit cards into MongoDB!`);
-      process.exit(0);
+      await Card.init();
+      for (const seedCard of SEED_CARDS) {
+        await new Card(seedCard).validate();
+      }
+      for (const seedCard of SEED_CARDS) {
+        await Card.updateOne(
+          { name: seedCard.name },
+          { $setOnInsert: seedCard },
+          { upsert: true, runValidators: true }
+        );
+      }
+      console.log(`✓ [Seed] Verified ${SEED_CARDS.length} seed cards exist in MongoDB.`);
     } catch (err) {
       console.error(`✗ [Seed Error] ${err.message}`);
-      process.exit(1);
+      process.exitCode = 1;
+    } finally {
+      await mongoose.disconnect();
     }
   } else {
     // Populate in-memory store
