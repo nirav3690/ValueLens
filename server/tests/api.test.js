@@ -156,6 +156,25 @@ const runApiTests = async () => {
     if (refundRes.data.transaction.benefitCreditApplied !== 0) {
       throw new Error('Expected refund transaction to apply 0 benefit credit');
     }
+    const backdatedDate = '2026-07-01T00:00:00.000Z';
+    const customTxId = 'custom-backdated-protection-tx';
+    const backdatedRes = await axios.post(`${baseUrl}/transactions`, {
+      userCardId,
+      transactionId: customTxId,
+      merchant: 'Best Buy Camera',
+      mcc: '5732',
+      category: 'electronics',
+      amount: 400.00,
+      currency: 'USD',
+      date: backdatedDate,
+    }, authHeaders);
+    const expectedExpiryMs = Date.parse(backdatedDate) + 90 * 24 * 60 * 60 * 1000;
+    if (
+      backdatedRes.data.transaction.transactionId !== customTxId ||
+      Date.parse(backdatedRes.data.transaction.protectionExpiryDate) !== expectedExpiryMs
+    ) {
+      throw new Error('Expected custom transactionId and protectionExpiryDate anchored to tx.date + 90 days');
+    }
     const historyRes = await axios.get(`${baseUrl}/analytics/history?months=6&currency=INR`, authHeaders);
     if (!Array.isArray(historyRes.data.monthlyUtilization) || historyRes.data.currency !== 'INR') {
       throw new Error('Expected GET /api/analytics/history to return INR monthly series');

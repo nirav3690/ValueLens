@@ -14,8 +14,8 @@ class NudgeEngine {
   generateNudges(userCards = [], transactions = [], underutilizationAnalytics = null) {
     const nudges = [];
     const now = new Date();
-    const currentDayOfMonth = now.getDate();
-    const daysInCurrentMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const currentDayOfMonth = now.getUTCDate();
+    const daysInCurrentMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
     const daysRemainingInMonth = daysInCurrentMonth - currentDayOfMonth;
 
     // 1. Monthly Reset Urgency Nudges (e.g. Uber/Dining credits expiring end of month)
@@ -41,7 +41,7 @@ class NudgeEngine {
               potentialValue: unclaimedVal,
               urgency: daysRemainingInMonth <= 3 ? 'high' : 'medium',
               actionPrompt: 'Use Credit Now',
-              expiresAt: new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59),
+              expiresAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59)),
             });
           }
         }

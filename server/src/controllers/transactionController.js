@@ -6,6 +6,8 @@ const currencyService = require('../services/currencyService');
 const mappingEngine = require('../services/mappingEngine');
 const { getDbStatus } = require('../config/db');
 
+const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
+
 function isValidTransactionInput(input) {
   if (!input || typeof input.merchant !== 'string' || !input.merchant.trim()) return false;
   const { amount, currency, date, transactionId } = input;
@@ -14,6 +16,44 @@ function isValidTransactionInput(input) {
     (currency == null || (typeof currency === 'string' && /^[a-z]{3}$/i.test(currency))) &&
     (date == null || ((typeof date === 'string' || typeof date === 'number') && Number.isFinite(new Date(date).getTime()))) &&
     (transactionId == null || (typeof transactionId === 'string' && Boolean(transactionId.trim())));
+}
+
+function buildMappedTransactionData({ userId, userCardId, transactionId, raw, amountUSD, availableBenefits }) {
+  const txCurrency = (raw.currency || 'USD').toUpperCase();
+  const txDate = raw.date == null ? new Date() : new Date(raw.date);
+  const txObj = {
+    merchant: raw.merchant,
+    mcc: raw.mcc || '0000',
+    category: raw.category || 'general',
+    amount: raw.amount,
+    currency: txCurrency,
+    amountUSD,
+    date: txDate,
+  };
+  const mappingResult = mappingEngine.evaluateTransaction(txObj, availableBenefits, {});
+
+  return {
+    mappingResult,
+    record: {
+      userId,
+      userCardId,
+      transactionId,
+      date: txDate,
+      merchant: raw.merchant,
+      mcc: txObj.mcc,
+      category: mappingResult.category || txObj.category,
+      amount: raw.amount,
+      currency: txCurrency,
+      amountUSD,
+      mappedBenefitId: mappingResult.matchedBenefit ? mappingResult.matchedBenefit.benefitId : null,
+      benefitCreditApplied: mappingResult.benefitCreditApplied || 0,
+      isProtectionEligible: mappingResult.isProtectionEligible || false,
+      protectionExpiryDate: mappingResult.isProtectionEligible
+        ? new Date(txDate.getTime() + NINETY_DAYS_MS)
+        : null,
+      status: 'settled',
+    },
+  };
 }
 
 // @desc    Add a single transaction and map benefits
@@ -51,39 +91,15 @@ const addTransaction = async (req, res, next) => {
     }
 
     const availableBenefits = userCard.cardId?.benefits || [];
-    const txObj = {
-      merchant,
-      mcc: mcc || '0000',
-      category: category || 'general',
-      amount,
-      currency: txCurrency,
-      amountUSD,
-      date: date == null ? new Date() : new Date(date),
-    };
-
-    // Run Mapping Engine
-    const mappingResult = mappingEngine.evaluateTransaction(txObj, availableBenefits, {});
-
     const resolvedTransactionId = transactionId?.trim() || randomUUID();
-    const newTxData = {
+    const { mappingResult, record: newTxData } = buildMappedTransactionData({
       userId: req.user._id,
       userCardId,
       transactionId: resolvedTransactionId,
-      date: txObj.date,
-      merchant,
-      mcc: txObj.mcc,
-      category: mappingResult.category || txObj.category,
-      amount,
-      currency: txCurrency,
+      raw: req.body,
       amountUSD,
-      mappedBenefitId: mappingResult.matchedBenefit ? mappingResult.matchedBenefit.benefitId : null,
-      benefitCreditApplied: mappingResult.benefitCreditApplied || 0,
-      isProtectionEligible: mappingResult.isProtectionEligible || false,
-      protectionExpiryDate: mappingResult.isProtectionEligible 
-        ? new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
-        : null,
-      status: 'settled',
-    };
+      availableBenefits,
+    });
 
     let savedTx;
     if (isConnected) {
@@ -173,37 +189,14 @@ const batchImportTransactions = async (req, res, next) => {
       const amountUSD = await currencyService.convertToUSD(raw.amount, currency);
 
       const benefits = targetCard.cardId?.benefits || [];
-      const txObj = {
-        merchant: raw.merchant,
-        mcc: raw.mcc || '0000',
-        category: raw.category || 'general',
-        amount: raw.amount,
-        currency,
-        amountUSD,
-        date: raw.date == null ? new Date() : new Date(raw.date),
-      };
-
-      const mappingResult = mappingEngine.evaluateTransaction(txObj, benefits, {});
-
-      const item = {
+      const { record: item } = buildMappedTransactionData({
         userId: req.user._id,
         userCardId: targetCard._id,
         transactionId: raw.transactionId?.trim() || randomUUID(),
-        date: txObj.date,
-        merchant: raw.merchant,
-        mcc: txObj.mcc,
-        category: mappingResult.category || txObj.category,
-        amount: raw.amount,
-        currency,
+        raw,
         amountUSD,
-        mappedBenefitId: mappingResult.matchedBenefit ? mappingResult.matchedBenefit.benefitId : null,
-        benefitCreditApplied: mappingResult.benefitCreditApplied || 0,
-        isProtectionEligible: mappingResult.isProtectionEligible || false,
-        protectionExpiryDate: mappingResult.isProtectionEligible 
-          ? new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
-          : null,
-        status: 'settled',
-      };
+        availableBenefits: benefits,
+      });
 
       items.push(item);
     }
