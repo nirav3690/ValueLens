@@ -8,5 +8,7 @@ export default function Demo() {
     currency: dashboardDemo.currency,
     summary: { totalEntitledValue: 0, totalClaimedValue: 0, totalUnclaimedValue: 0 },
   } : undefined
-  return <Dashboard data={data} status={state === 'missing' ? 'ready' : state} name="Akshay" demo onRetry={() => setState('ready')} />
+  return <main className="page-content">
+    <Dashboard data={data} status={state === 'missing' ? 'ready' : state} name="Akshay" demo onRetry={() => setState('ready')} />
+  </main>
 }

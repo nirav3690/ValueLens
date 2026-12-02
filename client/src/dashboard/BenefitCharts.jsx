@@ -5,9 +5,11 @@ import {
 } from 'recharts'
 import { percent } from './metrics.js'
 
-const claimedColor = '#217968'
-const unusedColor = '#c1dfd0'
-const colors = ['#217968', '#407fc4', '#a47736', '#7359a2', '#5f8192', '#ad586c']
+const claimedColor = 'var(--color-brand)'
+const unusedColor = 'var(--chart-unused)'
+const gridColor = 'var(--chart-grid)'
+const axisTick = { fill: 'var(--color-muted)', fontSize: 11 }
+const colors = ['#1954b4', '#77a8e4', '#324f83', '#4e75cb', '#3f8aa7', '#9baddf', '#224683']
 
 export function Panel({ title, detail, action, children }) {
   return <section className="min-w-0 rounded-2xl border border-line bg-white p-5 sm:p-6">
@@ -20,7 +22,7 @@ export function Panel({ title, detail, action, children }) {
 }
 
 function ChartEmpty({ children }) {
-  return <p className="grid min-h-40 place-items-center rounded-xl bg-slate-50 px-4 text-center text-sm text-muted">{children}</p>
+  return <p className="grid min-h-40 place-items-center rounded-xl bg-canvas px-4 text-center text-sm text-muted">{children}</p>
 }
 
 function Legend({ rows, format }) {
@@ -65,10 +67,10 @@ export function CategoryBarChart({ categories, money }) {
       <div className="h-48 min-w-0">
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 300, height: 192 }}>
           <BarChart accessibilityLayer data={categories} margin={{ top: 8, right: 4, left: 4, bottom: 0 }} barSize={24}>
-            <CartesianGrid vertical={false} stroke="#e5ebe8" strokeDasharray="4 4" />
-            <XAxis dataKey="name" tickLine={false} axisLine={false} interval={0} tick={{ fill: '#506372', fontSize: 11 }} />
-            <YAxis width={52} tickLine={false} axisLine={false} tickFormatter={money} tick={{ fill: '#506372', fontSize: 11 }} />
-            <Tooltip cursor={{ fill: '#edf4f1' }} formatter={money} />
+            <CartesianGrid vertical={false} stroke={gridColor} strokeDasharray="4 4" />
+            <XAxis dataKey="name" tickLine={false} axisLine={false} minTickGap={12} tick={axisTick} />
+            <YAxis width={64} tickLine={false} axisLine={false} tickFormatter={money} tick={axisTick} />
+            <Tooltip cursor={{ fill: 'var(--color-tint)' }} formatter={money} />
             <Bar name="Claimed" dataKey="claimed" stackId="benefit" fill={claimedColor} isAnimationActive={false} />
             <Bar name="Unclaimed" dataKey="unclaimed" stackId="benefit" fill={unusedColor} radius={[4, 4, 0, 0]} isAnimationActive={false} />
           </BarChart>
@@ -89,9 +91,9 @@ export function MonthlyLineChart({ months }) {
     {visible.length ? <div className="h-48 min-w-0">
       <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 300, height: 192 }}>
         <LineChart accessibilityLayer data={visible} margin={{ top: 8, right: 12, left: 0, bottom: 1 }}>
-          <CartesianGrid vertical={false} stroke="#e5ebe8" strokeDasharray="4 4" />
-          <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#506372', fontSize: 11 }} />
-          <YAxis width={43} domain={[0, dataMax => Math.max(100, dataMax)]} tickFormatter={percent} axisLine={false} tickLine={false} tick={{ fill: '#506372', fontSize: 11 }} />
+          <CartesianGrid vertical={false} stroke={gridColor} strokeDasharray="4 4" />
+          <XAxis dataKey="month" axisLine={false} tickLine={false} tick={axisTick} />
+          <YAxis width={43} domain={[0, dataMax => Math.max(100, dataMax)]} tickFormatter={percent} axisLine={false} tickLine={false} tick={axisTick} />
           <Tooltip formatter={percent} />
           <Line name="Utilization" type="monotone" dataKey="rate" stroke={claimedColor} strokeWidth={3} dot={{ r: 3, fill: claimedColor }} isAnimationActive={false} />
         </LineChart>

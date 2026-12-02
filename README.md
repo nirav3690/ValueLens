@@ -10,7 +10,7 @@
 | :--- | :--- | :--- | :--- |
 | **Nirav** | **Backend & Analytics** | Express.js REST APIs, JWT Auth & middleware, Entitlement Mapping Algorithm, Underutilization Analytics Engine, Monthly History API, Nudge Generator, Currency Service, Unit/API Tests, Postman Collection | Complete |
 | **Akshay** | **Database & Dashboard** | MongoDB Atlas schema hardening & indexing, `DATABASE.md`, Analytics Dashboard (`client/`) | Integrated into `main` |
-| **Achyut** | **Frontend & User** | React.js + Tailwind CSS Auth UI, Card Portfolio, Transaction & Nudge Views | Pending Integration |
+| **Achyut** | **Frontend & User** | React.js + Tailwind CSS authentication, card portfolio, transaction history, and recommendations | Implemented |
 
 ---
 
@@ -21,10 +21,11 @@ ValueLens/
 ├── PROJECT_DESCRIPTION.md                  # Formal project specification & architecture
 ├── PRESENTATION.md                         # 12-slide presentation deck outline & script
 ├── .gitignore
-├── client/                                 # Akshay's React + Tailwind Analytics Dashboard
-│   ├── README.md                           # Dashboard integration contract for Achyut
+├── client/                                 # React + Tailwind frontend and analytics dashboard
+│   ├── README.md                           # Local setup and dashboard API contract
 │   ├── src/dashboard/                      # AnalyticsDashboard, BenefitCharts, metrics
-│   └── src/services/                       # API client & analytics response mapper
+│   ├── src/pages/                          # Cards, transactions, and recommendations
+│   └── src/services/                       # API client and analytics response mapper
 └── server/                                 # Nirav's Backend & Analytics Engine
     ├── DATABASE.md                         # Mongoose schemas, validations, & indexes
     ├── server.js                           # Express entry point
@@ -68,3 +69,15 @@ npm start
 > **Note:** The backend includes an automatic in-memory fallback (`src/models/inMemoryStore.js`) so all endpoints and analytics tests work standalone even when no local MongoDB instance is running.
 
 See [server/README.md](server/README.md) for the complete REST API endpoint reference and teammate handoff instructions.
+
+## Run the frontend
+
+Start the backend on port 5000, then run these commands from the repository root in a second terminal.
+
+```bash
+cd client
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite and create an account. See [client/README.md](client/README.md) for API configuration and checks.

@@ -68,6 +68,11 @@ export function mapAnalytics(payload) {
       totalEntitledValue: total, totalClaimedValue: claimed, totalUnclaimedValue: unclaimed,
       overallUtilizationPercentage: rate,
     },
+    computedAt: analytics.computedAt,
+    topBenefits: Array.isArray(analytics.topUnclaimedBenefits)
+      ? analytics.topUnclaimedBenefits.filter(benefit => typeof benefit?.title === 'string' && benefit.title.trim() &&
+        Number.isFinite(benefit.unclaimed) && benefit.unclaimed > 0)
+      : [],
     categories,
     months,
     card: cards.length === 1 ? { name: cards[0].cardName, issuer: cards[0].issuer, lastFour: cards[0].lastFour } :

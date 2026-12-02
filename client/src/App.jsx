@@ -1,0 +1,144 @@
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { Bell, CreditCard, LayoutDashboard, LogOut, ReceiptText } from 'lucide-react'
+import { Auth } from './Auth.jsx'
+import { Brand, RequestState } from './components/ui.jsx'
+import { Cards } from './pages/Cards.jsx'
+import { Recommendations } from './pages/Recommendations.jsx'
+import { Transactions } from './pages/Transactions.jsx'
+import { ApiError, requestJson } from './services/api.js'
+
+const sessionKey = 'valuelens.session'
+const AnalyticsDashboard = lazy(async () => {
+  const module = await import('./dashboard/AnalyticsDashboard.jsx')
+  return { default: module.AnalyticsDashboard }
+})
+const pages = [
+  ['overview', 'Overview', LayoutDashboard],
+  ['cards', 'My cards', CreditCard],
+  ['transactions', 'Transactions', ReceiptText],
+  ['recommendations', 'Recommendations', Bell],
+]
+
+function storedToken() {
+  try {
+    return sessionStorage.getItem(sessionKey) || ''
+  } catch {
+    return ''
+  }
+}
+
+function currentPage() {
+  const page = window.location.hash.slice(1)
+  return pages.some(([id]) => id === page) ? page : 'overview'
+}
+
+export function App() {
+  const [session, setSession] = useState(() => ({ token: storedToken() }))
+  const [sessionError, setSessionError] = useState(null)
+  const [attempt, setAttempt] = useState(0)
+  const { token, user, notice } = session
+
+  useEffect(() => {
+    try {
+      if (token) sessionStorage.setItem(sessionKey, token)
+      else sessionStorage.removeItem(sessionKey)
+    } catch {
+      // The active session can still run in memory when browser storage is unavailable.
+    }
+  }, [token])
+
+  const expire = useCallback(() => {
+    setSession(previous => previous.token === token ?
+      { token: '', notice: 'Your session expired. Sign in to continue.' } : previous)
+  }, [token])
+
+  const api = useCallback(async (path, options) => {
+    try {
+      return await requestJson(path, { ...options, token })
+    } catch (error) {
+      if (!options?.signal?.aborted && error.kind === 'unauthorized') expire()
+      throw error
+    }
+  }, [token, expire])
+
+  useEffect(() => {
+    if (!token || user) return
+    const controller = new AbortController()
+    api('/auth/me', { signal: controller.signal }).then(result => {
+      if (result?.success !== true || typeof result.user?.name !== 'string') throw new ApiError('invalid-response')
+      if (!controller.signal.aborted) setSession({ token, user: result.user })
+    }).catch(error => {
+      if (!controller.signal.aborted && error.kind !== 'unauthorized') setSessionError(error)
+    })
+    return () => controller.abort()
+  }, [api, token, user, attempt])
+
+  function signOut() {
+    setSessionError(null)
+    setSession({ token: '' })
+    window.history.replaceState(null, '', window.location.pathname + window.location.search)
+  }
+
+  if (!token) return <Auth notice={notice} onAuthenticated={(token, user) => setSession({ token, user })} />
+  if (!user) return <main className="mx-auto grid max-w-md gap-5 px-5 py-16">
+    <Brand />
+    <RequestState error={sessionError} loading={!sessionError} fallback="Your session couldn’t be loaded." retry={() => {
+      setSessionError(null)
+      setAttempt(value => value + 1)
+    }} />
+    {sessionError && <button type="button" className="button w-fit" onClick={signOut}>Back to sign in</button>}
+  </main>
+
+  return <Workspace token={token} user={user} api={api} onExpire={expire} onSignOut={signOut} />
+}
+
+function Workspace({ token, user, api, onExpire, onSignOut }) {
+  const [page, setPage] = useState(currentPage)
+  const name = user.name.trim()
+  const initials = name.split(/\s+/).slice(0, 2).map(word => word.charAt(0).toUpperCase()).join('') || 'U'
+  useEffect(() => {
+    const sync = () => {
+      setPage(currentPage())
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    }
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [])
+
+  return <div className="workspace">
+    <a className="skip-link" href="#workspace-content" onClick={event => {
+      event.preventDefault()
+      document.getElementById('workspace-content').focus()
+    }}>Skip to content</a>
+    <aside className="sidebar">
+      <a href="#overview" className="sidebar-brand w-fit rounded-lg"><Brand /></a>
+      <nav aria-label="Main navigation" className="workspace-nav">
+        {pages.map(([id, label, Icon]) => <a key={id} href={'#' + id} aria-current={page === id ? 'page' : undefined}>
+          <Icon size={18} strokeWidth={1.8} aria-hidden="true" />{label}
+        </a>)}
+      </nav>
+    </aside>
+    <div className="min-w-0">
+      <header className="topbar">
+        <span className="text-sm font-medium text-muted">{pages.find(([id]) => id === page)[1]}</span>
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-tint text-xs font-semibold text-brand" aria-hidden="true">{initials}</span>
+            <span className="max-w-28 truncate text-sm font-semibold sm:max-w-52" title={name}>{name}</span>
+          </div>
+          <button type="button" className="button sign-out" onClick={onSignOut}>
+            <LogOut size={16} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Sign out</span>
+          </button>
+        </div>
+      </header>
+      <main id="workspace-content" className="page-content" tabIndex={-1}>
+        {page === 'overview' && <Suspense fallback={<RequestState loading />}>
+          <AnalyticsDashboard token={token} onSessionExpired={onExpire} addCardLink="#cards" />
+        </Suspense>}
+        {page === 'cards' && <Cards api={api} />}
+        {page === 'transactions' && <Transactions api={api} defaultCurrency={user.preferredCurrency} />}
+        {page === 'recommendations' && <Recommendations api={api} />}
+      </main>
+    </div>
+  </div>
+}

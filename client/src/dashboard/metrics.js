@@ -7,9 +7,10 @@ export function utilization(summary = {}) {
   return total === 0 ? 0 : claimed / total * 100
 }
 
-export function currencyFormatter(currency) {
+export function currencyFormatter(currency, { omitTrailingZeros = true } = {}) {
   const code = typeof currency === 'string' && /^[a-z]{3}$/i.test(currency) ? currency : 'USD'
-  const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: code, maximumFractionDigits: 2, minimumFractionDigits: 0 })
+  const precision = omitTrailingZeros ? { maximumFractionDigits: 2, minimumFractionDigits: 0 } : {}
+  const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: code, ...precision })
   return value => finite(value) === null ? '—' : formatter.format(value)
 }
 

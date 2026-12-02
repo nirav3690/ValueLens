@@ -83,3 +83,14 @@ test('maps valid monthlyUtilization history and filters invalid rows', () => {
     { month: "Dec '26", rate: 40 },
   ])
 })
+
+test('keeps positive unclaimed benefits in server order and reporting currency', () => {
+  const first = { benefitId: 'travel', title: 'Travel credit', unclaimed: 45, unclaimedUSD: 50 }
+  const second = { benefitId: 'retail', title: 'Retail credit', unclaimed: 18, unclaimedUSD: 20 }
+  const computedAt = '2026-12-29T01:30:00.000Z'
+  const data = mapAnalytics(response({ currency: 'EUR', computedAt, topUnclaimedBenefits: [
+    first, { title: 'Invalid amount', unclaimed: '30' }, { title: 'Already used', unclaimed: 0 }, second,
+  ] }))
+  assert.deepEqual(data.topBenefits, [first, second])
+  assert.equal(data.computedAt, computedAt)
+})

@@ -1,8 +1,18 @@
-# ValueLens analytics dashboard
+# ValueLens frontend
 
-From the client directory run `npm ci` and `npm run dev`. The development server proxies `/api` to the backend on port 5000. Set `VITE_API_BASE_URL` in `.env.local` when the API has a separate public origin. For a same-origin production build, route `/api` to the backend at the hosting layer. Run `npm test` and `npm run build` to verify the client.
+Start the [backend](../server/README.md) on port 5000. From the client directory, run `npm ci` and `npm run dev`. Open the URL printed by Vite and use **Create an account**. The server starts with its seeded card catalog and uses its in-memory store when MongoDB is unavailable. In-memory accounts, cards, and transactions are cleared when the server restarts.
 
-Mount `AnalyticsDashboard` from `src/dashboard/AnalyticsDashboard.jsx` with the JWT from the shared authentication flow, the optional display name, and an optional `onUnauthorized` callback that opens sign-in when requested. The independent dashboard entry point can connect an existing session token for the current page. It keeps the token in memory and clears it on reload. The optional demo is available only on the development server at `/?demo=1`. Its fixture is excluded from production builds.
+Vite proxies `/api` to the local backend. Set `VITE_API_BASE_URL` in `.env.local` to the public API origin followed by `/api` when the API is hosted separately. For a same-origin production build, route `/api` to the backend at the hosting layer. From `client/`, run `npm test` and `npm run build` to verify the client.
+
+## Account workflows
+
+- **Sign in or register** through the backend. The JWT is kept in browser session storage and checked via `/api/auth/me` when the tab reloads. Sign-out or a rejected session clears it.
+- **My cards** loads the catalog and enrolled cards. Add cards using the last four digits and an optional nickname, or remove a card from benefit tracking.
+- **Transactions** shows the authenticated user's history. Add a purchase or refund against an enrolled card to see what the backend maps to a statement credit or purchase protection.
+- **Overview** reuses the analytics dashboard, including monthly history and the API's top unclaimed benefits.
+- **Recommendations** shows urgency and lets you mark a recommendation read, dismiss it, or mark a redemption you completed. The status update is recorded in ValueLens.
+
+The analytics fixture is available on the development server at `/?demo=1`. Production builds exclude the fixture.
 
 ## Live response contract
 
