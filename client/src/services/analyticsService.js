@@ -47,6 +47,21 @@ export function mapAnalytics(payload) {
     }
   }
 
+  const months = Array.isArray(analytics.monthlyUtilization)
+    ? analytics.monthlyUtilization
+      .filter(row => {
+        if (typeof row?.month !== 'string' || !row.month.trim() || !nonnegative(row?.rate)) return false
+        if (row.entitled !== undefined || row.claimed !== undefined) {
+          if (!nonnegative(row.entitled) || !nonnegative(row.claimed)) return false
+          return row.entitled === 0
+            ? row.rate === 0
+            : Math.abs(row.entitled * row.rate / 100 - row.claimed) <= row.entitled * 0.005 + moneyTolerance
+        }
+        return true
+      })
+      .map(row => ({ month: row.month.trim(), rate: row.rate }))
+    : []
+
   return {
     currency: analytics.currency,
     summary: {
@@ -54,8 +69,7 @@ export function mapAnalytics(payload) {
       overallUtilizationPercentage: rate,
     },
     categories,
-    // The current endpoint has no monthly history contract.
-    months: [],
+    months,
     card: cards.length === 1 ? { name: cards[0].cardName, issuer: cards[0].issuer, lastFour: cards[0].lastFour } :
       cards.length > 1 ? { name: cards.length + ' enrolled cards', issuer: 'Portfolio' } : undefined,
     empty: total === 0 && claimed === 0 && unclaimed === 0,

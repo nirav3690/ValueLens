@@ -68,3 +68,18 @@ test('rejects non-finite and non-numeric summary fields', () => {
     } })), { kind: 'invalid-response' })
   }
 })
+
+test('maps valid monthlyUtilization history and filters invalid rows', () => {
+  const data = mapAnalytics(response({
+    summary: { totalEntitledValue: 100, totalClaimedValue: 40, totalUnclaimedValue: 60, overallUtilizationPercentage: 40 },
+    monthlyUtilization: [
+      { monthKey: '2026-10', month: "Oct '26", entitled: 100, claimed: 25, rate: 25 },
+      { monthKey: '2026-11', month: "Nov '26", entitled: 100, claimed: 40, rate: 90 },
+      { monthKey: '2026-12', month: "Dec '26", entitled: 100, claimed: 40, rate: 40 },
+    ],
+  }))
+  assert.deepEqual(data.months, [
+    { month: "Oct '26", rate: 25 },
+    { month: "Dec '26", rate: 40 },
+  ])
+})

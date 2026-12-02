@@ -8,7 +8,7 @@ Transaction IDs are unique within each enrollment. Signed amounts remain valid f
 
 ## Analytics contract
 
-GET /api/analytics/underutilization reads active enrollments with their catalog benefits, the user’s transactions, and benefit claims. The response contains analytics.summary and analytics.categoryBreakdown. The engine computes unclaimed value from entitlements and usage. Summary values and the category breakdown can drive the dashboard. Claims contribute usage where the engine reads them, but transaction endpoints currently persist mapped transaction fields rather than creating BenefitClaim records. Monthly trend data requires historical grouping and is outside Category 2. Mongoose references do not automatically enforce foreign keys. Application entry points verify enrollment ownership and catalog existence.
+GET /api/analytics/underutilization reads non-cancelled enrollments with their catalog benefits, the user’s transactions, and benefit claims. The response contains analytics.summary, analytics.categoryBreakdown, and analytics.monthlyUtilization (also exposed standalone at GET /api/analytics/history). The engine computes unclaimed value from entitlements and usage. Summary values, category breakdowns, and monthly utilization history drive the dashboard. Claims contribute usage where the engine reads them, while transaction endpoints currently persist mapped transaction fields directly. Mongoose references do not automatically enforce foreign keys. Application entry points verify enrollment ownership and catalog existence.
 
 ## User · users
 

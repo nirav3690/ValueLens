@@ -23,6 +23,7 @@ Mount `AnalyticsDashboard` from `src/dashboard/AnalyticsDashboard.jsx` with the 
       activeProtectedItemsCount, protectedGoodsValue, safeguardedCoverageValue
     }
   },
+  monthlyUtilization: [{ monthKey, month, label, entitled, claimed, rate }],
   topUnclaimedBenefits: [benefit details with entitled, claimed, unclaimed],
   cardAnalytics: [{ userCardId, cardName, issuer, lastFour,
     annualFeeUSD, entitledUSD, claimedUSD, unclaimedUSD, netValueUSD,
@@ -34,6 +35,6 @@ Mount `AnalyticsDashboard` from `src/dashboard/AnalyticsDashboard.jsx` with the 
 
 The summary uses server values, including the server-rounded utilization rate. The mapper validates the totals within currency rounding tolerance and checks the rate against the claimed-to-total ratio. The category charts aggregate backend-calculated benefit rows and convert their USD subtotals with the response exchange rate. This supplies both monetary series for lounge and protection, whose compact summary objects have different field sets. Supported category subtotals can also be read from the summary when detailed benefit rows are missing. Missing category values are omitted. Blank and invalid financial summaries never fall back to demo figures.
 
-## Contract item for Nirav
+## Monthly utilization history contract
 
-The endpoint returns a snapshot. Please confirm a monthly history source and the definition of each month's entitlement and claimed amount, including timezone, reporting currency, and how annual and overlapping benefit cycles are represented. A possible dashboard input is an ordered series of `{ month, rate }` rows with a percentage for each reported month. This is a UI input proposal. The chart displays its unavailable state until the backend contract is confirmed.
+`GET /api/analytics/underutilization` (and `GET /api/analytics/history?months=6`) returns `monthlyUtilization` as an ordered UTC-month series `[{ monthKey, month, label, entitled, claimed, rate }]` in the requested reporting currency (`analytics.currency` via `analytics.exchangeRate`). Monthly, quarterly, calendar-year, and card-anniversary cycles evaluate cumulative cycle usage through each month-end for cards active by that month, while 90-day purchase protection evaluates the rolling 90-day window at each month-end. `mapAnalytics` maps valid rows into `months` for `MonthlyLineChart`.

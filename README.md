@@ -8,9 +8,9 @@
 
 | Member | Module | Scope | Status |
 | :--- | :--- | :--- | :--- |
-| **Nirav** | **Backend & Analytics** | Express.js REST APIs, JWT Auth & middleware, Entitlement Mapping Algorithm, Underutilization Analytics Engine, Nudge Generator, Currency Service, Unit/API Tests, Postman Collection | Complete |
-| **Akshay** | **Database & Dashboard** | MongoDB Atlas integration, Mongoose indexing/aggregations, Dashboard chart components | Pending Integration |
-| **Achyut** | **Frontend & User** | React.js + Tailwind CSS UI, Registration/Login, Card Portfolio, Transaction & Nudge Views | Pending Integration |
+| **Nirav** | **Backend & Analytics** | Express.js REST APIs, JWT Auth & middleware, Entitlement Mapping Algorithm, Underutilization Analytics Engine, Monthly History API, Nudge Generator, Currency Service, Unit/API Tests, Postman Collection | Complete |
+| **Akshay** | **Database & Dashboard** | MongoDB Atlas schema hardening & indexing, `DATABASE.md`, Analytics Dashboard (`client/`) | Integrated into `main` |
+| **Achyut** | **Frontend & User** | React.js + Tailwind CSS Auth UI, Card Portfolio, Transaction & Nudge Views | Pending Integration |
 
 ---
 
@@ -21,7 +21,12 @@ ValueLens/
 ├── PROJECT_DESCRIPTION.md                  # Formal project specification & architecture
 ├── PRESENTATION.md                         # 12-slide presentation deck outline & script
 ├── .gitignore
+├── client/                                 # Akshay's React + Tailwind Analytics Dashboard
+│   ├── README.md                           # Dashboard integration contract for Achyut
+│   ├── src/dashboard/                      # AnalyticsDashboard, BenefitCharts, metrics
+│   └── src/services/                       # API client & analytics response mapper
 └── server/                                 # Nirav's Backend & Analytics Engine
+    ├── DATABASE.md                         # Mongoose schemas, validations, & indexes
     ├── server.js                           # Express entry point
     ├── package.json
     ├── .env.example                        # Environment variable template
@@ -35,7 +40,7 @@ ValueLens/
     │   ├── models/                         # Mongoose schemas + inMemoryStore
     │   ├── routes/                         # Express route definitions
     │   ├── services/                       # Mapping, Analytics, Nudge, Currency engines
-    │   └── utils/seedDatabase.js           # Seed script for MongoDB
+    │   └── utils/seedDatabase.js           # Idempotent seed script for MongoDB
     └── tests/
         ├── analyticsEngine.test.js         # Core algorithm unit tests
         └── api.test.js                     # End-to-end REST API integration tests

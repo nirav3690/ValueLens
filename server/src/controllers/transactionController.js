@@ -21,7 +21,7 @@ function isValidTransactionInput(input) {
 // @access  Private
 const addTransaction = async (req, res, next) => {
   try {
-    const { userCardId, merchant, mcc, category, amount, currency, date } = req.body;
+    const { userCardId, merchant, mcc, category, amount, currency, date, transactionId } = req.body;
     const { isConnected } = getDbStatus();
 
     if (!userCardId || !isValidTransactionInput(req.body)) {
@@ -64,10 +64,11 @@ const addTransaction = async (req, res, next) => {
     // Run Mapping Engine
     const mappingResult = mappingEngine.evaluateTransaction(txObj, availableBenefits, {});
 
+    const resolvedTransactionId = transactionId?.trim() || randomUUID();
     const newTxData = {
       userId: req.user._id,
       userCardId,
-      transactionId: randomUUID(),
+      transactionId: resolvedTransactionId,
       date: txObj.date,
       merchant,
       mcc: txObj.mcc,
@@ -88,6 +89,12 @@ const addTransaction = async (req, res, next) => {
     if (isConnected) {
       savedTx = await Transaction.create(newTxData);
     } else {
+      const duplicate = inMemoryStore.getUserTransactions(req.user._id).some(
+        t => String(t.userCardId) === String(userCardId) && t.transactionId === resolvedTransactionId
+      );
+      if (duplicate) {
+        return res.status(400).json({ success: false, message: 'Duplicate transaction ID for an enrolled card.' });
+      }
       savedTx = inMemoryStore.addTransaction(newTxData);
     }
 
@@ -204,7 +211,16 @@ const batchImportTransactions = async (req, res, next) => {
     let processed;
     if (isConnected) {
       await Transaction.init();
-      processed = await Transaction.db.transaction(session => Transaction.insertMany(items, { session }));
+      try {
+        processed = await Transaction.db.transaction(session => Transaction.insertMany(items, { session }));
+      } catch (txErr) {
+        // Standalone mongod without a replica set does not support multi-document transactions
+        if (txErr.code === 20 || /replica set|Transaction numbers are only allowed/i.test(txErr.message)) {
+          processed = await Transaction.insertMany(items, { ordered: true });
+        } else {
+          throw txErr;
+        }
+      }
     } else {
       const key = item => JSON.stringify([item.userCardId, item.transactionId]);
       const existing = new Set(inMemoryStore.getUserTransactions(req.user._id).map(key));
