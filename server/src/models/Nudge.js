@@ -54,6 +54,10 @@ const nudgeSchema = new mongoose.Schema({
     enum: ['active', 'read', 'dismissed', 'redeemed'],
     default: 'active',
   },
+  statusUpdatedAt: {
+    type: Date,
+    default: null,
+  },
   expiresAt: {
     type: Date,
     default: () => new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days default

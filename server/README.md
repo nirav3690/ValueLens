@@ -18,10 +18,13 @@ cd server
 # 2. Run automated Unit Tests (Algorithms & Heuristics)
 node tests/analyticsEngine.test.js
 
-# 3. Run End-to-End API Integration Tests (13 REST Endpoints)
+# 3. Run Mapping Accuracy & Engagement Uplift Benchmark
+npm run benchmark
+
+# 4. Run End-to-End API Integration Tests (15+ REST Flows)
 npm test
 
-# 4. Start the development server
+# 5. Start the development server
 npm start
 # Server listens on http://localhost:5000
 # Health check: http://localhost:5000/api/health
@@ -31,29 +34,25 @@ npm start
 
 ## 🧠 Core Engineering Modules Delivered by Nirav
 
-### 1. Entitlement & Transaction Mapping Algorithm (`src/services/mappingEngine.js`)
-- **MCC Matching**: Maps Merchant Category Codes (e.g. `5812`/`5814` for Dining, `4511` for Airlines, `5732` for Electronics).
-- **Merchant Keyword Regex**: Detects vendors (Uber, DoorDash, Apple, Delta, Marriott, etc.).
-- **Dynamic Cap Allocation**: Tracks consumed credits vs. remaining cycle allowance to prevent over-crediting.
-- **Protection Detection**: Identifies durable electronic purchases (\$50+) and activates 90-day purchase protection against accidental damage/theft.
+### 1. Entitlement & Cross-Card Mapping Engine (`src/services/mappingEngine.js`, `src/services/claimService.js`)
+- **MCC & Keyword Matching**: Maps Merchant Category Codes (`5812`/`5814` Dining, `4511` Airlines, `7011` Hotels, `5732` Electronics, `5411` Groceries, etc.) and merchant keywords across 6 seeded cards (including Chase Sapphire Reserve, Amex Platinum, Amex Gold, Capital One Venture X, HDFC Infinia Metal, and Citi Strata Premier).
+- **Stateful Rolling Cap Enforcement**: Computes active cycle claimed balances (`BenefitClaim` + cycle transactions) before mapping so repeated spend never exceeds statement credit caps.
+- **Cross-Card Opportunity Detection**: Evaluates every transaction against all enrolled cards in the wallet and populates `missedCardRecommendation` whenever another owned card would have unlocked higher statement credits.
+- **Refund & Protection Rules**: Enforces non-negative credits on refunds/reversals (`amountUSD <= 0`) and activates 90-day purchase protection anchored to `tx.date` on electronics/durables (\$50+).
 
-### 2. Underutilization Analytics Engine (`src/services/analyticsEngine.js`)
-- Quantifies dollar value left on the table across:
-  - Statement credits (dining, travel, hotel, entertainment).
-  - Airport lounge visits (monetized at \$35 benchmark per visit).
-  - Purchase protection coverage active on recent purchases.
-- Calculates portfolio-wide ROI: $\text{Net Value} = \text{Total Claimed Benefits} - \text{Total Annual Fees}$.
-- Identifies Top Unclaimed Perks sorted by highest missed value and cycle urgency.
+### 2. Underutilization, Monthly History & Issuer ROI Engine (`src/services/analyticsEngine.js`)
+- Quantifies dollar value across statement credits, airport lounge visits (monetized at \$35/visit, backed by `BenefitClaim`), and rolling 90-day purchase protection coverages.
+- Computes historical monthly utilization series (`monthlyUtilization`) and portfolio-wide net ROI (`Total Claimed Benefits - Total Annual Fees`).
+- Provides `calculateIssuerInsights` with per-card fee-breakeven status (`net_positive` vs `at_risk`), cross-card missed optimization totals, category gap rankings, and nudge engagement/redemption uplift funnel metrics.
 
 ### 3. Behavioral Nudge & Recommendation Engine (`src/services/nudgeEngine.js`)
-- **Urgent Expiry Nudges**: Alerts users when monthly credits have $\le 10$ days remaining before resetting.
-- **Spending Pattern Alignment**: Detects recent flight/hotel bookings and triggers reminders to use complimentary lounge passes.
-- **Protection Confirmation**: Alerts users when a recent high-ticket purchase is safeguarded by card protection.
-- **Annual Fee Gap Warning**: Prompts cardholders with heavy unclaimed balances to turn their membership net-positive.
+- **Urgent Expiry (`URGENT_EXPIRY`)**: Alerts users on monthly credits with $\le 10$ UTC days remaining or card-anniversary credits within 30 days of renewal.
+- **Cross-Card Optimization (`CATEGORY_OPPORTUNITY`)**: Flags recent spend placed on a lower-value card when another enrolled card has unused credits.
+- **Completion Milestones (`UNCLAIMED_MILESTONE`)**: Nudges users at $\ge 50\%$ utilization to finish remaining benefit caps.
+- **Lounge Reminders (`LOUNGE_REMINDER`), Protection Alerts (`PROTECTION_ALERT`), & Annual Fee Gap (`STATEMENT_CREDIT_GAP`)**.
 
 ### 4. Currency Exchange Normalization (`src/services/currencyService.js`)
-- Integrates with live exchange rates with 1-hour caching and resilient offline fallback.
-- Enables multi-currency evaluation (USD, INR, EUR, GBP, CAD, AUD).
+- Integrates with live exchange rates with 1-hour caching and resilient offline fallback across `USD`, `INR`, `EUR`, `GBP`, `CAD`, `AUD`, `SGD`.
 
 ---
 
@@ -70,43 +69,32 @@ npm start
 | `GET` | `/api/cards/my-cards` | Bearer | Get cards currently in user's portfolio |
 | `POST` | `/api/cards/my-cards` | Bearer | Enroll a credit card into user's wallet |
 | `DELETE` | `/api/cards/my-cards/:id` | Bearer | Remove card from portfolio |
-| `POST` | `/api/transactions` | Bearer | Add single transaction & trigger auto-mapping |
-| `POST` | `/api/transactions/batch` | Bearer | Bulk upload transaction statement |
-| `GET` | `/api/transactions` | Bearer | Get transaction history with benefit match tags |
+| `POST` | `/api/transactions` | Bearer | Add single transaction with rolling caps & cross-card check |
+| `POST` | `/api/transactions/batch` | Bearer | Bulk upload transaction statement with rolling caps |
+| `POST` | `/api/transactions/demo-seed` | Bearer | Seed 3 cards, 6-month transactions & 2 lounge visits for demo |
+| `GET` | `/api/transactions` | Bearer | Get transaction history with benefit & missed-card tags |
 | `GET` | `/api/analytics/underutilization`| Bearer | Get full dollar analytics (snapshot + `monthlyUtilization`) |
 | `GET` | `/api/analytics/history` | Bearer | Get monthly utilization history (`?months=6&currency=USD`) |
-| `GET` | `/api/analytics/lounges` | Bearer | Lounge pass count, value, and access status |
-| `GET` | `/api/analytics/protections` | Bearer | Active protected items & dollar coverage |
+| `GET` | `/api/analytics/issuer-insights` | Bearer | Get card ROI, cross-card misses, and nudge uplift metrics |
+| `GET` | `/api/analytics/lounges` | Bearer | Lounge pass count, used passes, and remaining value |
+| `POST` | `/api/analytics/lounges/use` | Bearer | Log airport lounge visits into `BenefitClaim` |
+| `GET` | `/api/analytics/protections` | Bearer | Active protected items, coverage & `daysRemaining` |
+| `GET` | `/api/analytics/claims` | Bearer | List active cycle `BenefitClaim` records |
+| `POST` | `/api/analytics/claims` | Bearer | Record a manual benefit redemption into `BenefitClaim` |
 | `GET` | `/api/nudges` | Bearer | Get personalized smart nudges sorted by urgency |
-| `PUT` | `/api/nudges/:id/status` | Bearer | Mark nudge as `read`, `dismissed`, or `redeemed` |
+| `PUT` | `/api/nudges/:id/status` | Bearer | Update nudge status (`read`, `dismissed`, `redeemed`; optional `syncClaim: true`) |
 
 ---
 
-## 📋 Handoff Requirements for Team Members
+## 📋 Follow-Up Integration Notes for Team Members
 
-### What **Akshay (Database & Dashboard)** Needs to Complete:
-1. **Connect MongoDB Atlas**:
-   - Provide the MongoDB Atlas connection URI string in `.env` (`MONGODB_URI=mongodb+srv://...`).
-   - Run `npm run seed` to populate the `cards` collection on Atlas.
-2. **Database Management**:
-   - Verify indexing on `Transaction` (`userId`, `date`, `category`) and `UserCard` (`userId`, `cardId`).
-   - If desired, create native MongoDB aggregation pipelines for historical monthly spend trends.
-3. **Dashboard Visualizations**:
-   - Consume the `/api/analytics/underutilization` endpoint to build charts (e.g. Recharts/Chart.js):
-     - Donut chart: Claimed vs. Unclaimed Dollar Value.
-     - Bar chart: Category breakdown (Dining, Travel, Lounge, Protection).
-     - Net Value Card: Claimed Value minus Annual Fees.
+### **Akshay (Database & Dashboard)**:
+1. Re-run `npm run seed` against MongoDB Atlas to upsert the 3 newly added catalog cards (`American Express Gold`, `HDFC Infinia Metal`, `Citi Strata Premier`).
+2. Update `server/DATABASE.md` for `Transaction.missedCardRecommendation` and `Nudge.statusUpdatedAt`.
+3. Surface `summary.netPortfolioValue` / `cardAnalytics` ROI and consume `GET /api/analytics/issuer-insights`, `GET /api/analytics/lounges`, and `GET /api/analytics/protections` on the Overview/Insights dashboard.
 
-### What **Achyut (Frontend & User Module)** Needs to Complete:
-1. **Authentication UI**:
-   - Build Register & Login pages calling `/api/auth/register` and `/api/auth/login`.
-   - Store JWT token in `localStorage` or React Auth Context and attach header `Authorization: Bearer <token>`.
-2. **Card Portfolio View**:
-   - Fetch available cards from `/api/cards` and display cards currently owned via `/api/cards/my-cards`.
-   - Provide a "Add Card" modal calling `POST /api/cards/my-cards`.
-3. **Personalized Dashboard & Nudge Feed**:
-   - Display the Top Unclaimed Benefits banner and Urgency badges.
-   - Render the Nudge cards from `/api/nudges` with actionable buttons ("Dismiss" or "Claim").
-4. **Transaction History View**:
-   - Call `/api/transactions` and display transactions with badges (e.g., *+$38.50 Statement Credit Applied*, *Protected for 90 Days*).
+### **Achyut (Frontend & User Module)**:
+1. Add a **Per-Card Benefits & Fee-Breakeven ROI** view on `My cards` using `cardAnalytics` + a **Log Lounge Visit** action (`POST /api/analytics/lounges/use`).
+2. Add **CSV/JSON Statement Upload** (`POST /api/transactions/batch`), a **"Load Demo Data"** button (`POST /api/transactions/demo-seed`), and display `tx.missedCardRecommendation` badges on `Transactions`.
+3. Add a **Protection Vault** / **Lounge Tracker** panel using `/api/analytics/protections` & `/api/analytics/lounges`, and pass `syncClaim: true` when marking actionable nudges redeemed.
 

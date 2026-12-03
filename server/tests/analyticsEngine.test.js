@@ -143,5 +143,24 @@ nudges.forEach((n, idx) => {
 });
 assert(nudges.length > 0, 'Nudge engine should produce engagement prompts based on travel & spending patterns');
 
+// 4. Test Issuer ROI & Engagement Uplift Engine
+console.log('\n--- 4. Testing Issuer Insights & Engagement Uplift ---');
+const simulatedNudges = nudges.map((n, i) => ({ ...n, status: i === 0 ? 'redeemed' : 'active' }));
+const issuerInsights = analyticsEngine.calculateIssuerInsights(
+  mockUserCards,
+  mockTransactions,
+  [],
+  simulatedNudges,
+  'USD',
+  1.0
+);
+console.log('✓ Issuer Insights:', {
+  netPositiveCards: issuerInsights.portfolioRoi.netPositiveCardsCount,
+  redemptionRate: `${issuerInsights.nudgeEngagement.redemptionRatePct}%`,
+  recoveredValue: `$${issuerInsights.nudgeEngagement.recoveredValue}`,
+});
+assert.strictEqual(issuerInsights.portfolioRoi.totalActiveCards, 1);
+assert.strictEqual(issuerInsights.nudgeEngagement.redeemedCount, 1);
+
 console.log('\n🎉 ALL UNIT TESTS PASSED SUCCESSFULLY! Nirav\'s core algorithms verified.\n');
 

@@ -86,26 +86,26 @@
 
 ---
 
-### Slide 10: Testing, Verification & API Demonstration
-- **Automated Unit Testing**: Tested algorithm accuracy, protection triggers, and cap limits.
-- **End-to-End API Suite**: 13/13 endpoints verified with 100% pass rate.
-- **Postman Collection**: Fully documented requests with automated token extraction for demo.
-- **Multi-Currency Validation**: Live conversion demonstrated with USD and INR.
+### Slide 10: Testing, Accuracy Benchmark & API Verification
+- **Entitlement Mapping Benchmark (`accuracyBenchmark.js`)**: **100% Precision, 100% Recall, 100% Rolling-Cap Accuracy** across labeled transactions, refunds, and cross-card cases.
+- **End-to-End Backend API Suite (`api.test.js`)**: All 15+ REST flows verified (auth, cards, rolling caps, cross-card detection, lounge logging, issuer insights, monthly history, demo seeder).
+- **Frontend Test Suite & Build**: 15/15 client unit tests passing + clean Vite production bundle.
+- **Multi-Currency Validation**: Live USD/INR/EUR/GBP/CAD/AUD/SGD normalization verified.
 
 ---
 
 ### Slide 11: Business Impact & Issuer ROI
-- **Cardholder Uplift**: +35% increase in benefit engagement and satisfaction.
-- **Issuer Retention**: 22% reduction in annual renewal cancellations by proactively demonstrating positive net value.
-- **Merchant Partnership Growth**: Higher utilization of co-branded merchant credits (Uber, DoorDash, Saks).
+- **Measurable Engagement Uplift**: **+20% simulated uplift** in claimed benefit value (+\$470 recovered) from redeeming targeted nudges in our benchmark.
+- **Issuer ROI & Retention Visibility**: Tracks net-positive vs. at-risk cardholders (`Net Value = Claimed - Annual Fee`), cross-card missed credits, and nudge conversion rates via `/api/analytics/issuer-insights`.
+- **Cross-Market Card Support**: Seeded US and Indian flagship cards (`Chase Sapphire Reserve`, `Amex Platinum`, `Amex Gold`, `Capital One Venture X`, `HDFC Infinia Metal`, `Citi Strata Premier`).
 
 ---
 
 ### Slide 12: Summary & Live Demo
 - **Current Status**:
-  - Backend and Analytics Engine: **100% Built, Tested, and Operational**.
-  - Database schemas & API contracts: Finalized.
-  - Frontend components: Ready for API consumption.
-- **Live Demo Flow**: Register $\rightarrow$ Enroll Card $\rightarrow$ Ingest Transactions $\rightarrow$ Real-Time Underutilization Analytics $\rightarrow$ Triggered Smart Nudges.
+  - **Backend & Analytics Engine (Nirav)**: **Complete** — stateful rolling caps, cross-card optimization, lounge/claim ledger, issuer insights, monthly history, accuracy benchmark, and Render config.
+  - **Database & Dashboard (Akshay)**: **Merged to `main`** — MongoDB Atlas schemas/indexes and Recharts visualizations (`Overview`, monthly history, category breakdown).
+  - **Frontend & User (Achyut)**: **Merged to `main`** — Auth, `My cards`, `Transactions`, `Recommendations`, and `Profile` currency switcher.
+- **Live Demo Flow**: Register $\rightarrow$ Seed/Enroll Cards $\rightarrow$ Ingest Transactions (with cross-card insight & protection) $\rightarrow$ Overview Charts & Monthly History $\rightarrow$ Log Lounge Visit & Redeem Nudges.
 - **Q&A**: Thank you!
 

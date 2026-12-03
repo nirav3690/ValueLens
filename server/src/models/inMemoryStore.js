@@ -109,6 +109,7 @@ class InMemoryStore {
       status: 'settled',
       isProtectionEligible: false,
       benefitCreditApplied: 0,
+      missedCardRecommendation: null,
       ...txData,
     };
     this.transactions.push(tx);
@@ -142,11 +143,15 @@ class InMemoryStore {
   }
 
   upsertClaim(claimData) {
-    const existingIdx = this.benefitClaims.findIndex(
-      c => c.userId.toString() === claimData.userId.toString() &&
+    const targetCycleStart = claimData.cycleStart ? new Date(claimData.cycleStart).getTime() : null;
+    const existingIdx = this.benefitClaims.findIndex(c => {
+      const sameKey = c.userId.toString() === claimData.userId.toString() &&
            c.userCardId.toString() === claimData.userCardId.toString() &&
-           c.benefitId === claimData.benefitId
-    );
+           c.benefitId === claimData.benefitId;
+      if (!sameKey) return false;
+      if (targetCycleStart === null || !c.cycleStart) return true;
+      return new Date(c.cycleStart).getTime() === targetCycleStart;
+    });
     if (existingIdx !== -1) {
       this.benefitClaims[existingIdx] = {
         ...this.benefitClaims[existingIdx],

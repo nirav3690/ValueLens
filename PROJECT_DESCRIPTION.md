@@ -44,24 +44,27 @@ ValueLens bridges this gap by ingesting cardholder transaction history, executin
 └────────────────────────────────────────────────────────┘
 ```
 
-### 3.1. Entitlement Mapping Algorithm
+### 3.1. Entitlement & Cross-Card Mapping Algorithm
 The engine evaluates each incoming transaction against card benefit criteria:
-1. **Merchant Category Code (MCC) Filter**: Analyzes ISO MCC codes (`5812` Dining, `4511` Airlines, `7011` Hotels, `5732` Electronics).
-2. **Merchant Keyword Normalization**: Text pattern matching across clean merchant descriptors (`Uber`, `DoorDash`, `Delta`, `Apple`, `Disney+`).
-3. **Dynamic Budget Cap Enforcement**: Maintains rolling cycle balances (monthly, quarterly, annual) to allocate statement credits without exceeding perk caps.
-4. **Purchase Protection Qualification**: Detects durable electronic/appliance purchases exceeding \$50 and activates 90-day purchase protection against accidental damage and theft.
+1. **Merchant Category Code (MCC) Filter**: Analyzes ISO MCC codes (`5812` Dining, `4511` Airlines, `7011` Hotels, `5732` Electronics, `5411` Groceries, etc.).
+2. **Merchant Keyword Normalization**: Text pattern matching across clean merchant descriptors (`Uber`, `DoorDash`, `Delta`, `Apple`, `Disney+`, `Swiggy`, `SmartBuy`).
+3. **Stateful Rolling Cycle Cap Enforcement**: Reads active `BenefitClaim` ledgers and cycle transactions prior to mapping so statement credits never exceed remaining monthly, quarterly, or annual caps.
+4. **Cross-Card Opportunity Detection**: Evaluates every transaction against all other enrolled cards in the user's wallet to flag missed statement credits (`missedCardRecommendation`).
+5. **Purchase Protection & Refund Guard**: Ignores negative/refund amounts (`amountUSD <= 0`) and activates 90-day purchase protection anchored to `tx.date` for eligible electronics/durables ($\ge \$50$).
 
-### 3.2. Dollar Value Quantification Formula
-$$\text{Total Entitled Value} = \sum \text{Credit Caps} + (\text{Lounge Passes} \times \$35) + \text{Protected Asset Value}$$
+### 3.2. Dollar Value Quantification & Issuer ROI Formulas
+$$\text{Total Entitled Value} = \sum \text{Credit Caps} + (\text{Lounge Passes} \times \$35) + \text{Protected Cap}$$
 $$\text{Total Unclaimed Value} = \text{Total Entitled Value} - \text{Total Claimed Value}$$
 $$\text{Net Card ROI} = \text{Total Claimed Value} - \text{Total Annual Fees}$$
 
 ### 3.3. Behavioral Nudge Logic
-The nudge engine classifies cardholder behavior and triggers timely notifications:
-- **Urgent Expiration**: Fires when monthly credits (e.g., \$15 Uber Cash) have $\le 10$ days before reset.
-- **Spending Opportunity**: Detects travel transactions and triggers reminders to utilize remaining airport lounge passes.
-- **Protection Alerts**: Confirms automatic insurance coverage following high-value consumer electronics purchases.
-- **Annual Fee Breakeven**: Guides users whose claimed perks are below their annual card fee to ensure positive ROI.
+The nudge engine classifies cardholder behavior across 6 trigger types:
+- **Urgent Expiration (`URGENT_EXPIRY`)**: Fires when monthly credits have $\le 10$ UTC days left or card-anniversary credits are within 30 days of renewal.
+- **Cross-Card Opportunity (`CATEGORY_OPPORTUNITY`)**: Surfaces recent transactions where switching to another owned card unlocks unused credits.
+- **Completion Milestones (`UNCLAIMED_MILESTONE`)**: Prompts users at $\ge 50\%$ benefit utilization to finish remaining credit caps.
+- **Lounge Reminders (`LOUNGE_REMINDER`)**: Detects travel spend and surfaces remaining airport lounge visits from `BenefitClaim`.
+- **Protection Alerts (`PROTECTION_ALERT`)**: Confirms 90-day coverage following eligible electronics purchases.
+- **Annual Fee Breakeven (`STATEMENT_CREDIT_GAP`)**: Guides net-negative cardholders toward high-value unclaimed credits.
 
 ---
 
@@ -69,19 +72,18 @@ The nudge engine classifies cardholder behavior and triggers timely notification
 
 | Member | Module | Specific Deliverables | Status |
 | :--- | :--- | :--- | :--- |
-| **Nirav** | **Backend & Analytics** | Express REST APIs, JWT Auth middleware, Entitlement Mapping Algorithm, Underutilization Analytics Engine, Nudge Logic, Currency Service, Unit & API Integration Test Suite, Postman Collection. | **100% Completed** |
-| **Akshay** | **Database & Dashboard** | MongoDB Schemas (User, Card, Transaction, Nudge), Atlas Cloud Cluster, Aggregation pipelines, Dashboard visualizations (Claimed vs Unclaimed Donut, Category Bar Chart). | Ready for integration |
-| **Achyut** | **Frontend & User** | React.js UI, Tailwind CSS layouts, User Auth flows (Login/Register), Card Portfolio manager, Transaction feed with benefit mapping tags, Responsive Nudge banner. | Ready for integration |
+| **Nirav** | **Backend & Analytics** | Express REST APIs, JWT Auth & preferences, Stateful Rolling-Cap & Cross-Card Mapping Engine, Underutilization & Monthly History Analytics, Lounge/Claim Ledgers, Issuer ROI & Uplift Insights, Nudge Engine, Accuracy Benchmark, Postman Collection. | **Completed** |
+| **Akshay** | **Database & Dashboard** | MongoDB Atlas schema hardening, validation & compound indexes (`DATABASE.md`), idempotent seed script, Recharts Analytics Dashboard (`Overview`, summary cards, monthly trend, donut/bar/breakdown charts). | **Merged to `main`** |
+| **Achyut** | **Frontend & User** | React.js + Tailwind CSS Auth UI, `My cards` portfolio, `Transactions` ledger & add modal, `Recommendations` feed, `Profile` currency switcher, 15 client unit tests & Vite build. | **Merged to `main`** |
 
 ---
 
 ## 5. Testing & Verification Results
-- **Unit Tests (`server/tests/analyticsEngine.test.js`)**:
-  - Dining entitlement mapped with 100% confidence score.
-  - Travel credit applied accurately up to card cap.
-  - Purchase protection triggered for Apple Store MacBook purchase.
-  - Nudge heuristics generated high-priority alerts based on calendar cycle.
-- **REST API Integration Tests (`server/tests/api.test.js`)**:
-  - 13 out of 13 endpoints verified with 0 failures.
-  - Multi-currency normalization verified (USD converted to INR live).
+- **Entitlement Accuracy & Uplift Benchmark (`server/tests/accuracyBenchmark.js`)**:
+  - **100.0% Precision, 100.0% Recall, 100.0% F1 Score** across an 18-transaction labeled suite (including rolling-cap exhaustion, refunds, protection thresholds, and cross-card missed credits).
+  - Simulated nudge redemption lifted portfolio claimed value by **+20%** (+\$470 recovered).
+- **Unit & API Integration Tests (`server/tests/analyticsEngine.test.js`, `server/tests/api.test.js`)**:
+  - Verified auth/preferences, 6-card catalog, rolling cap clamping, cross-card recommendations, lounge visit logging, issuer insights, monthly history, refund guard, and demo portfolio seeding.
+- **Frontend Tests & Build (`client/`)**:
+  - 15/15 Node unit tests passing and clean Vite production build.
 

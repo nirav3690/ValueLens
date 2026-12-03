@@ -222,9 +222,87 @@ const runApiTests = async () => {
       console.log('✓ 13. Nudge Status Update confirmed:', updateRes.data.data.status);
     }
 
+    // 14. Rolling Cap Enforcement + Cross-Card Opportunity + Lounge Pass Logging
+    const citiCard = catalogRes.data.data.find(c => c.name === 'Citi Strata Premier');
+    const citiEnroll = await axios.post(`${baseUrl}/cards/my-cards`, {
+      cardId: citiCard._id,
+      lastFour: '9314',
+      customNickname: 'Citi Backup',
+    }, authHeaders);
+    const citiCardId = citiEnroll.data.data._id;
+
+    // Spend $100 more on DoorDash on CSR (already $38.50 used of $120 cap -> should cap at $81.50)
+    const capTxRes = await axios.post(`${baseUrl}/transactions`, {
+      userCardId,
+      merchant: 'DoorDash Dinner',
+      mcc: '5812',
+      category: 'dining',
+      amount: 100.00,
+      currency: 'USD',
+    }, authHeaders);
+    if (Math.abs(capTxRes.data.transaction.benefitCreditApplied - 81.5) > 0.01) {
+      throw new Error(`Expected rolling cap of 81.50, got ${capTxRes.data.transaction.benefitCreditApplied}`);
+    }
+
+    // Spend $60 on Delta using Citi (no travel credit -> recommends CSR which has $80 travel credit left!)
+    const crossTxRes = await axios.post(`${baseUrl}/transactions`, {
+      userCardId: citiCardId,
+      merchant: 'Delta Air Lines Seat Fee',
+      mcc: '4511',
+      category: 'travel',
+      amount: 60.00,
+      currency: 'USD',
+    }, authHeaders);
+    if (!crossTxRes.data.transaction.missedCardRecommendation?.recommendedCardName) {
+      throw new Error('Expected cross-card missedCardRecommendation for travel spend on Citi card');
+    }
+
+    // Log 2 lounge visits on CSR
+    const loungeUseRes = await axios.post(`${baseUrl}/analytics/lounges/use`, {
+      userCardId,
+      visits: 2,
+    }, authHeaders);
+    const loungeStatusRes = await axios.get(`${baseUrl}/analytics/lounges`, authHeaders);
+    if (loungeStatusRes.data.summary.usedPasses !== 2 || loungeUseRes.data.remainingPasses !== 6) {
+      throw new Error('Expected 2 used lounge passes and 6 remaining on CSR');
+    }
+
+    // Check Issuer Insights
+    const issuerRes = await axios.get(`${baseUrl}/analytics/issuer-insights`, authHeaders);
+    if (
+      issuerRes.data.insights.crossCardOptimization.missedOpportunityCount < 1 ||
+      !Array.isArray(issuerRes.data.insights.cardRoiBreakdown)
+    ) {
+      throw new Error('Expected issuer-insights with crossCardOptimization and cardRoiBreakdown');
+    }
+    console.log('✓ 14. Rolling Cap, Cross-Card Detection, Lounge Logging & Issuer Insights verified:', {
+      cappedCredit: `$${capTxRes.data.transaction.benefitCreditApplied}`,
+      crossCardSwitchTo: crossTxRes.data.transaction.missedCardRecommendation.recommendedCardName,
+      loungeUsed: loungeStatusRes.data.summary.usedPasses,
+      missedOppValue: `$${issuerRes.data.insights.crossCardOptimization.missedOptimizationValue}`,
+    });
+
+    // 15. Demo Portfolio Seeder (fresh user)
+    const demoReg = await axios.post(`${baseUrl}/auth/register`, {
+      name: 'Demo Judge User',
+      email: 'judge.demo@valuelens.com',
+      password: 'Password123!',
+    });
+    const demoHeaders = { headers: { Authorization: `Bearer ${demoReg.data.token}` } };
+    const demoSeedRes = await axios.post(`${baseUrl}/transactions/demo-seed`, {}, demoHeaders);
+    const demoAnalytics = await axios.get(`${baseUrl}/analytics/underutilization`, demoHeaders);
+    if (demoSeedRes.data.addedTransactionsCount < 5 || demoAnalytics.data.analytics.monthlyUtilization.length < 5) {
+      throw new Error('Expected demo-seed to populate multi-month portfolio');
+    }
+    console.log('✓ 15. Demo Portfolio Seeder verified:', {
+      cards: demoSeedRes.data.enrolledCardsCount,
+      txs: demoSeedRes.data.addedTransactionsCount,
+      months: demoAnalytics.data.analytics.monthlyUtilization.length,
+    });
+
     console.log('\n======================================================');
-    console.log('🏆 ALL 13 REST API ENDPOINTS & LOGIC PASSED FLAWLESSLY!');
-    console.log('👤 Backend & Analytics Module by Nirav is 100% Complete!');
+    console.log('🏆 ALL 15+ REST API FLOWS & ANALYTICS ENGINES PASSED!');
+    console.log('👤 Backend & Analytics Module by Nirav is Production-Grade!');
     console.log('======================================================\n');
   } catch (err) {
     console.error('✗ API Test failed:', err.response?.data || err.message);

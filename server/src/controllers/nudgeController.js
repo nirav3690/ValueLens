@@ -5,7 +5,7 @@ const Nudge = require('../models/Nudge');
 const inMemoryStore = require('../models/inMemoryStore');
 const nudgeEngine = require('../services/nudgeEngine');
 const analyticsEngine = require('../services/analyticsEngine');
-const currencyService = require('../services/currencyService');
+const claimService = require('../services/claimService');
 const { getDbStatus } = require('../config/db');
 
 // @desc    Get targeted nudges and recommendations for user
@@ -91,26 +91,47 @@ const getNudges = async (req, res, next) => {
 const updateNudgeStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { status } = req.body;
+    const { status, syncClaim } = req.body;
     const { isConnected } = getDbStatus();
 
     if (!['active', 'read', 'dismissed', 'redeemed'].includes(status)) {
       return res.status(400).json({ success: false, message: 'Invalid status value.' });
     }
 
+    const updateFields = { status, statusUpdatedAt: new Date() };
     let updatedNudge;
     if (isConnected) {
       updatedNudge = await Nudge.findOneAndUpdate(
         { _id: id, userId: req.user._id },
-        { status },
+        updateFields,
         { new: true }
       );
     } else {
-      updatedNudge = inMemoryStore.updateNudge(id, { status });
+      const target = inMemoryStore.nudges.find(
+        n => String(n._id) === String(id) && String(n.userId) === String(req.user._id)
+      );
+      updatedNudge = target ? inMemoryStore.updateNudge(id, updateFields) : null;
     }
 
     if (!updatedNudge) {
       return res.status(404).json({ success: false, message: 'Nudge not found.' });
+    }
+
+    // Optional claim synchronization when redeeming actionable nudges
+    if (status === 'redeemed' && syncClaim === true && updatedNudge.userCardId && updatedNudge.benefitId) {
+      const userCard = isConnected
+        ? await UserCard.findOne({ _id: updatedNudge.userCardId, userId: req.user._id }).populate('cardId')
+        : inMemoryStore.getUserCards(req.user._id).find(uc => String(uc._id) === String(updatedNudge.userCardId));
+      const benefit = userCard?.cardId?.benefits?.find(b => b.benefitId === updatedNudge.benefitId);
+      if (userCard && benefit) {
+        await claimService.upsertBenefitClaim({
+          userId: req.user._id,
+          userCard,
+          benefit,
+          addedValue: benefit.category === 'lounge_visit' ? (benefit.unitValueEquivalent || 35) : (updatedNudge.potentialValue || 0),
+          addedUnits: benefit.category === 'lounge_visit' ? 1 : 0,
+        });
+      }
     }
 
     res.status(200).json({

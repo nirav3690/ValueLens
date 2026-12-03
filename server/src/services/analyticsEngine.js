@@ -5,28 +5,11 @@
  * Computes ROI vs. annual fees and identifies the top value left on the table.
  */
 
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
-
-function getCycleStartUTC(resetPeriod, enrolledDate, year, monthIndex, effectiveEnd) {
-  if (resetPeriod === 'quarterly') {
-    const qStartMonth = Math.floor(monthIndex / 3) * 3;
-    return Date.UTC(year, qStartMonth, 1, 0, 0, 0, 0);
-  }
-  if (resetPeriod === 'card_anniversary' && enrolledDate) {
-    const enrolled = new Date(enrolledDate);
-    if (Number.isFinite(enrolled.getTime()) && enrolled.getTime() <= effectiveEnd.getTime()) {
-      const annivMonth = enrolled.getUTCMonth();
-      const annivDay = enrolled.getUTCDate();
-      let candidate = Date.UTC(year, annivMonth, annivDay, 0, 0, 0, 0);
-      if (candidate > effectiveEnd.getTime()) {
-        candidate = Date.UTC(year - 1, annivMonth, annivDay, 0, 0, 0, 0);
-      }
-      return candidate;
-    }
-  }
-  return Date.UTC(year, 0, 1, 0, 0, 0, 0);
-}
+const {
+  MONTH_NAMES,
+  NINETY_DAYS_MS,
+  getCumulativeCycleStartMs,
+} = require('../utils/cycleUtils');
 
 class AnalyticsEngine {
   /**
@@ -114,7 +97,8 @@ class AnalyticsEngine {
           if (benefit.category === 'lounge_visit') {
             const passValue = benefit.unitValueEquivalent || 35;
             const totalPasses = benefit.totalUnits || 4;
-            const usedPasses = matchingClaim ? (matchingClaim.claimedUnits || 0) : 0;
+            const claimUpdatedMs = matchingClaim?.lastUpdated ? new Date(matchingClaim.lastUpdated).getTime() : monthStartMs;
+            const usedPasses = matchingClaim && claimUpdatedMs <= effectiveEndMs ? (matchingClaim.claimedUnits || 0) : 0;
             entitled = totalPasses * passValue;
             claimed = Math.min(usedPasses * passValue, entitled);
           } else if (benefit.category === 'protection_coverage') {
@@ -130,19 +114,25 @@ class AnalyticsEngine {
             claimed = Math.min(protectedValue, entitled);
           } else {
             entitled = benefit.dollarValueCap || 0;
-            if (matchingClaim) {
-              claimed = Math.min(matchingClaim.claimedValue || 0, entitled);
-            } else {
-              const cycleStartMs = getCycleStartUTC(benefit.resetPeriod, uc.enrolledDate, y, m, effectiveEnd);
-              const txSum = transactions
-                .filter((t) => {
-                  if (t.userCardId?.toString() !== ucId || t.mappedBenefitId !== benefit.benefitId) return false;
-                  const txTime = t.date ? new Date(t.date).getTime() : refDate.getTime();
-                  return Number.isFinite(txTime) && txTime >= cycleStartMs && txTime <= effectiveEndMs;
-                })
-                .reduce((acc, t) => acc + Math.max(0, t.benefitCreditApplied || 0), 0);
-              claimed = Math.min(txSum, entitled);
-            }
+            const cycleStartMs = getCumulativeCycleStartMs(benefit.resetPeriod, uc.enrolledDate, y, m, effectiveEnd);
+            const cycleTxs = transactions.filter((t) => {
+              if (t.userCardId?.toString() !== ucId || t.mappedBenefitId !== benefit.benefitId) return false;
+              const txTime = t.date ? new Date(t.date).getTime() : refDate.getTime();
+              return Number.isFinite(txTime) && txTime >= cycleStartMs;
+            });
+            const txSumUpToMonth = cycleTxs
+              .filter((t) => {
+                const txTime = t.date ? new Date(t.date).getTime() : refDate.getTime();
+                return txTime <= effectiveEndMs;
+              })
+              .reduce((acc, t) => acc + Math.max(0, t.benefitCreditApplied || 0), 0);
+
+            const fullCycleTxSum = cycleTxs.reduce((acc, t) => acc + Math.max(0, t.benefitCreditApplied || 0), 0);
+            const claimUpdatedMs = matchingClaim?.lastUpdated ? new Date(matchingClaim.lastUpdated).getTime() : monthStartMs;
+            const manualExtra = matchingClaim && claimUpdatedMs <= effectiveEndMs
+              ? Math.max(0, (matchingClaim.claimedValue || 0) - fullCycleTxSum)
+              : 0;
+            claimed = Math.min(txSumUpToMonth + manualExtra, entitled);
           }
 
           monthEntitledUSD += entitled;
@@ -272,18 +262,14 @@ class AnalyticsEngine {
           categoryBreakdown.protection_coverage.activeProtectedItemsCount += eligiblePurchases.length;
           categoryBreakdown.protection_coverage.protectedGoodsValueUSD += protectedValue;
         } else {
-          // Standard Statement Credits (dining, travel, hotel, entertainment)
+          // Standard Statement Credits (dining, travel, hotel, entertainment, retail)
           entitled = benefit.dollarValueCap || 0;
-          claimed = existingClaim ? (existingClaim.claimedValue || 0) : 0;
-
-          // If no formal claim record exists, compute from mapped transactions
-          if (!existingClaim) {
-            const mappedTxs = transactions.filter(t =>
-              t.userCardId?.toString() === uc._id?.toString() &&
-              t.mappedBenefitId === benefit.benefitId
-            );
-            claimed = mappedTxs.reduce((acc, t) => acc + (t.benefitCreditApplied || 0), 0);
-          }
+          const mappedTxs = transactions.filter(t =>
+            t.userCardId?.toString() === uc._id?.toString() &&
+            t.mappedBenefitId === benefit.benefitId
+          );
+          const txClaimed = mappedTxs.reduce((acc, t) => acc + Math.max(0, t.benefitCreditApplied || 0), 0);
+          claimed = Math.max(existingClaim ? (existingClaim.claimedValue || 0) : 0, txClaimed);
 
           claimed = Math.min(claimed, entitled);
           unclaimed = Math.max(0, entitled - claimed);
@@ -424,6 +410,119 @@ class AnalyticsEngine {
         unclaimed: conv(ca.unclaimedUSD),
         netValue: conv(ca.netValueUSD),
       })),
+      computedAt: new Date(),
+    };
+  }
+
+  /**
+   * Computes issuer-focused ROI, cross-card missed optimization totals,
+   * and nudge engagement/redemption uplift metrics.
+   */
+  calculateIssuerInsights(
+    userCards = [],
+    transactions = [],
+    claims = [],
+    nudges = [],
+    targetCurrency = 'USD',
+    exchangeRate = 1.0,
+    options = {}
+  ) {
+    const conv = (valUSD) => Math.round(valUSD * exchangeRate * 100) / 100;
+    const underutilization = this.calculateUnderutilization(
+      userCards,
+      transactions,
+      claims,
+      targetCurrency,
+      exchangeRate,
+      options
+    );
+
+    const cardRoiBreakdown = underutilization.cardAnalytics.map((ca) => {
+      const breakevenProgressPct = ca.annualFeeUSD > 0
+        ? Math.min(100, Math.round((ca.claimedUSD / ca.annualFeeUSD) * 100))
+        : 100;
+      const feeShortfallUSD = Math.max(0, ca.annualFeeUSD - ca.claimedUSD);
+      return {
+        userCardId: ca.userCardId,
+        cardName: ca.cardName,
+        issuer: ca.issuer,
+        lastFour: ca.lastFour,
+        annualFee: ca.annualFee,
+        claimed: ca.claimed,
+        unclaimed: ca.unclaimed,
+        netValue: ca.netValue,
+        utilizationPercentage: ca.utilizationPercentage,
+        breakevenProgressPct,
+        feeShortfall: conv(feeShortfallUSD),
+        status: ca.netValueUSD >= 0 ? 'net_positive' : 'at_risk',
+      };
+    });
+
+    const netPositiveCardsCount = cardRoiBreakdown.filter(c => c.status === 'net_positive').length;
+    const atRiskCardsCount = cardRoiBreakdown.length - netPositiveCardsCount;
+
+    const missedTxs = transactions.filter(
+      t => t.missedCardRecommendation && Number(t.missedCardRecommendation.potentialCreditUSD) > 0
+    );
+    const missedOptimizationUSD = missedTxs.reduce(
+      (sum, t) => sum + (t.missedCardRecommendation.potentialCreditUSD || 0),
+      0
+    );
+
+    const activeCount = nudges.filter(n => n.status === 'active').length;
+    const readCount = nudges.filter(n => n.status === 'read').length;
+    const dismissedCount = nudges.filter(n => n.status === 'dismissed').length;
+    const redeemedNudges = nudges.filter(n => n.status === 'redeemed');
+    const redeemedCount = redeemedNudges.length;
+    const totalNudges = nudges.length;
+    const recoveredValueUSD = redeemedNudges.reduce((sum, n) => sum + (n.potentialValue || 0), 0);
+
+    const categoryGaps = Object.entries(underutilization.categoryBreakdown)
+      .filter(([, val]) => Number.isFinite(val?.unclaimed) || Number.isFinite(val?.unclaimedValue))
+      .map(([name, val]) => ({
+        category: name,
+        unclaimed: Number.isFinite(val.unclaimed) ? val.unclaimed : val.unclaimedValue,
+        claimed: Number.isFinite(val.claimed) ? val.claimed : 0,
+      }))
+      .sort((a, b) => b.unclaimed - a.unclaimed);
+
+    return {
+      currency: targetCurrency,
+      exchangeRate,
+      portfolioRoi: {
+        ...underutilization.summary,
+        totalActiveCards: cardRoiBreakdown.length,
+        netPositiveCardsCount,
+        atRiskCardsCount,
+        retentionRiskRatePct: cardRoiBreakdown.length > 0
+          ? Math.round((atRiskCardsCount / cardRoiBreakdown.length) * 100)
+          : 0,
+      },
+      cardRoiBreakdown,
+      crossCardOptimization: {
+        missedOpportunityCount: missedTxs.length,
+        missedOptimizationValue: conv(missedOptimizationUSD),
+        recentOpportunities: missedTxs.slice(0, 5).map(t => ({
+          transactionId: t.transactionId || t._id,
+          merchant: t.merchant,
+          date: t.date,
+          recommendedCardName: t.missedCardRecommendation.recommendedCardName,
+          benefitTitle: t.missedCardRecommendation.benefitTitle,
+          potentialCredit: conv(t.missedCardRecommendation.potentialCreditUSD),
+          reason: t.missedCardRecommendation.reason,
+        })),
+      },
+      nudgeEngagement: {
+        totalNudges,
+        activeCount,
+        readCount,
+        dismissedCount,
+        redeemedCount,
+        engagementRatePct: totalNudges > 0 ? Math.round(((readCount + redeemedCount) / totalNudges) * 100) : 0,
+        redemptionRatePct: totalNudges > 0 ? Math.round((redeemedCount / totalNudges) * 100) : 0,
+        recoveredValue: conv(recoveredValueUSD),
+      },
+      categoryGaps,
       computedAt: new Date(),
     };
   }

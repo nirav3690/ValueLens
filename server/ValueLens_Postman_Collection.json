@@ -299,6 +299,67 @@
           ]
         }
       }
+    },
+    {
+      "name": "16. Analytics - Issuer ROI & Engagement Insights",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/analytics/issuer-insights",
+          "host": ["{{baseUrl}}"],
+          "path": ["analytics", "issuer-insights"]
+        }
+      }
+    },
+    {
+      "name": "17. Analytics - Log Airport Lounge Visit",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userCardId\": \"{{userCardId}}\",\n  \"visits\": 1\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/analytics/lounges/use",
+          "host": ["{{baseUrl}}"],
+          "path": ["analytics", "lounges", "use"]
+        }
+      }
+    },
+    {
+      "name": "18. Analytics - Benefit Claims Ledger",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/analytics/claims",
+          "host": ["{{baseUrl}}"],
+          "path": ["analytics", "claims"]
+        }
+      }
+    },
+    {
+      "name": "19. Transactions - Seed 6-Month Demo Portfolio",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/transactions/demo-seed",
+          "host": ["{{baseUrl}}"],
+          "path": ["transactions", "demo-seed"]
+        }
+      }
     }
   ]
 }

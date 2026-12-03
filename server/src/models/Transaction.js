@@ -67,6 +67,17 @@ const transactionSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  missedCardRecommendation: {
+    type: new mongoose.Schema({
+      recommendedUserCardId: { type: mongoose.Schema.Types.ObjectId, ref: 'UserCard', default: null },
+      recommendedCardName: { type: String, default: '' },
+      benefitId: { type: String, default: '' },
+      benefitTitle: { type: String, default: '' },
+      potentialCreditUSD: { type: Number, min: 0, validate: Number.isFinite, default: 0 },
+      reason: { type: String, default: '' },
+    }, { _id: false }),
+    default: null,
+  },
   status: {
     type: String,
     enum: ['settled', 'pending'],

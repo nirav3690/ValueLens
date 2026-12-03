@@ -10,9 +10,16 @@ const { SEED_CARDS } = require('./src/data/seedData');
 dotenv.config();
 
 const app = express();
+app.set('trust proxy', 1);
 
 // Middlewares
-app.use(cors());
+const allowedOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',').map(origin => origin.trim()).filter(Boolean)
+  : [];
+app.use(cors({
+  origin: allowedOrigins.length ? allowedOrigins : true,
+  credentials: true,
+}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
