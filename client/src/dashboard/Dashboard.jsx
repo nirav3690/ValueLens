@@ -95,6 +95,19 @@ export function Dashboard({ data, status = 'ready', name, demo = false, error, o
     </PageHeading>
     {showSetup && <GettingStarted setup={setup} />}
     {ready ? <>
+      <details className="surface px-5 py-4 text-sm">
+        <summary className="cursor-pointer font-semibold text-brand">How these estimates are calculated</summary>
+        <p className="mt-3 max-w-3xl leading-relaxed text-muted">Your activity is matched against sample card catalog rules. Total benefit value combines statement credit limits, estimated lounge visit value, and protection coverage limits. Used value reflects matched credits, recorded lounge visits, and eligible protected purchases. Coverage limits and unused perks are estimates.</p>
+        <p className="mt-2 max-w-3xl leading-relaxed text-muted">A purchase amount is spending. Only its eligible benefit value contributes to utilization. Bank confirmation and current issuer terms determine your actual entitlement.</p>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full max-w-2xl text-left text-xs">
+            <caption className="sr-only">Sources of the dashboard benefit estimates</caption>
+            <thead><tr className="border-b border-line"><th className="py-2 font-medium text-muted">Benefit source</th><th className="px-3 py-2 text-right font-medium text-muted">Used value</th><th className="py-2 text-right font-medium text-muted">Unused value</th></tr></thead>
+            <tbody>{categories.map(category => <tr className="border-b border-line last:border-0" key={category.name}><th className="py-2 font-medium">{category.name}</th><td className="px-3 py-2 text-right tabular-nums">{money(category.claimed)}</td><td className="py-2 text-right tabular-nums">{money(category.unclaimed)}</td></tr>)}</tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-xs text-muted">All amounts use {data.currency}. {addCardLink && <a href="#transactions" className="text-link">Review your transaction matches →</a>}</p>
+      </details>
       <section aria-label="Benefit summary" className="summary-grid">
         <SummaryCard label="Total benefit value" value={money(summary?.totalEntitledValue)} icon={Gift} />
         <SummaryCard label="Claimed value" value={money(summary?.totalClaimedValue)} icon={Check} />

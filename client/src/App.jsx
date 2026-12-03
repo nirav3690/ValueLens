@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Bell, CreditCard, Gift, LayoutDashboard, LogOut, ReceiptText, ShieldCheck, Ticket, User } from 'lucide-react'
 import { Auth } from './Auth.jsx'
+import { Landing } from './pages/Landing.jsx'
 import { Brand, RequestState } from './components/ui.jsx'
 import { Cards } from './pages/Cards.jsx'
 import { Benefits } from './pages/Benefits.jsx'
@@ -41,6 +42,12 @@ function currentPage() {
 }
 
 export function App() {
+  const [publicRoute, setPublicRoute] = useState(() => window.location.hash.slice(1))
+  useEffect(() => {
+    const sync = () => setPublicRoute(window.location.hash.slice(1))
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [])
   const [session, setSession] = useState(() => ({ token: storedToken() }))
   const [sessionError, setSessionError] = useState(null)
   const [attempt, setAttempt] = useState(0)
@@ -87,7 +94,11 @@ export function App() {
     window.history.replaceState(null, '', window.location.pathname + window.location.search)
   }
 
-  if (!token) return <Auth notice={notice} onAuthenticated={(token, user) => setSession({ token, user })} />
+  if (!publicRoute || ['home', 'features', 'how-it-works'].includes(publicRoute)) return <Landing signedIn={!!token} />
+  if (!token) return <Auth key={publicRoute === 'signup' ? 'signup' : 'signin'} initialRegister={publicRoute === 'signup'} notice={notice} onAuthenticated={(token, user) => {
+    setSession({ token, user })
+    if (!pages.some(([id]) => id === window.location.hash.slice(1))) window.location.hash = 'overview'
+  }} />
   if (!user) return <main className="mx-auto grid max-w-md gap-5 px-5 py-16">
     <Brand />
     <RequestState error={sessionError} loading={!sessionError} fallback="Your session couldn’t be loaded." retry={() => {
