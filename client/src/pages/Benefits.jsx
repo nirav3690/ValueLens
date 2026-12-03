@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ArrowRight, Gift, Plane } from 'lucide-react'
 import { EmptyState, PageHeading, RequestState, useResource } from '../components/ui.jsx'
 import { currencyFormatter } from '../dashboard/metrics.js'
@@ -15,12 +16,12 @@ export function Benefits({ api }) {
   const portfolio = useResource(api, '/benefits', selectBenefits)
   const money = currencyFormatter(portfolio.data?.currency, { omitTrailingZeros: false })
   return <div className="space-y-5">
-    <PageHeading title="Benefits" action={<a href="#claims" className="button">Explore demo claims <ArrowRight size={16} aria-hidden="true" /></a>}>
+    <PageHeading title="Benefits" action={<Link to="/claims" className="button">Explore demo claims <ArrowRight size={16} aria-hidden="true" /></Link>}>
       See what’s left on each card and when credits and passes reset.
     </PageHeading>
     <RequestState {...portfolio} fallback="Your benefits couldn’t be loaded." />
     {portfolio.data?.cards.length === 0 && <EmptyState icon={Gift} title="No cards to track"
-      action={<a className="button primary" href="#cards">Go to my cards</a>}>
+      action={<Link className="button primary" to="/cards">Go to my cards</Link>}>
       Add a card to see its credits, lounge access, and coverage.
     </EmptyState>}
     {portfolio.data?.cards.map(card => <section key={card.id} className="surface">

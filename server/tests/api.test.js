@@ -2,6 +2,7 @@
  * End-to-End REST API Integration Test Suite for Nirav (Backend & Analytics)
  */
 
+const path = require('path');
 const axios = require('axios');
 const http = require('http');
 const express = require('express');
@@ -13,6 +14,7 @@ dotenv.config();
 
 // Build standalone test app using our routes
 const { connectDB } = require('../src/config/db');
+const requestLogger = require('../src/middleware/requestLogger');
 const errorHandler = require('../src/middleware/errorHandler');
 const inMemoryStore = require('../src/models/inMemoryStore');
 const { SEED_CARDS } = require('../src/data/seedData');
@@ -20,6 +22,9 @@ const { SEED_CARDS } = require('../src/data/seedData');
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(requestLogger);
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Initialize seed data in memory store
 inMemoryStore.reset();
@@ -430,6 +435,12 @@ const runApiTests = async () => {
     assert(inMemoryStore.getClaimsForUser(regRes.data.user.id).some(claim => claim.benefitId === 'test-lounge'));
     console.log('Admin cross-account activity, offer lifecycle, benefit removal, and idempotent demo-claim reversal passed.');
 
+    // 18. Static asset middleware (express.static) check
+    const staticGuideRes = await axios.get(`http://localhost:${port}/api-guide.html`);
+    assert.equal(staticGuideRes.status, 200);
+    assert(String(staticGuideRes.headers['content-type']).includes('text/html'));
+    assert(staticGuideRes.data.includes('ValueLens REST API Guide'));
+    console.log('✓ 18. Static asset middleware (express.static) verified.');
 
     console.log('All REST API checks passed.');
     console.log('======================================================\n');

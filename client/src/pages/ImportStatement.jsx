@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Download, Upload } from 'lucide-react'
 import { Modal, RequestState, useList } from '../components/ui.jsx'
 import { ApiError, errorMessage, listData } from '../services/api.js'
@@ -63,7 +64,7 @@ export function ImportStatement({ api, transactions, defaultCurrency, onClose, o
     <RequestState {...cards} fallback="Your cards couldn’t be loaded." />
     {cards.data?.length === 0 && <div className="space-y-4">
       <p className="text-sm text-muted">Add a card to your portfolio first.</p>
-      <a className="button primary" href="#cards" onClick={onClose}>Go to my cards</a>
+      <Link className="button primary" to="/cards" onClick={onClose}>Go to my cards</Link>
     </div>}
     {!!cards.data?.length && <form className="space-y-4" onSubmit={submit}>
       <p className="text-sm leading-relaxed text-muted">

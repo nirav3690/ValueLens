@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import { PageHeading } from '../components/ui.jsx'
 import { errorMessage } from '../services/api.js'
@@ -100,7 +101,7 @@ export function Profile({ user, api, onUserUpdated }) {
               <Check size={16} aria-hidden="true" />
               {busy ? 'Saving…' : 'Save currency'}
             </button>
-            <a className="button" href="#overview">Back to overview</a>
+            <Link className="button" to="/overview">Back to overview</Link>
           </div>
         </form>
       </section>

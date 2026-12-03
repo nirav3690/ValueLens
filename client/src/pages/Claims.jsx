@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ArrowRight, Gift, Hotel, Laptop, Plane, ReceiptText, TrainFront, Utensils, Wallet } from 'lucide-react'
 import { Modal, PageHeading, RequestState, useResource } from '../components/ui.jsx'
 import { currencyFormatter } from '../dashboard/metrics.js'
@@ -38,7 +39,7 @@ export function Claims({ api }) {
   const offers = wallet?.offers.filter(offer => filter === 'all' || offer.category === filter) ?? []
 
   return <div className="space-y-5">
-    <PageHeading title="Claims" action={<a href="#benefits" className="button">View card benefits <ArrowRight size={16} aria-hidden="true" /></a>}>
+    <PageHeading title="Claims" action={<Link to="/benefits" className="button">View card benefits <ArrowRight size={16} aria-hidden="true" /></Link>}>
       Explore sample redemptions for travel, subscriptions, gifts, dining, and cashback.
     </PageHeading>
     <RequestState {...rewards} fallback="Your demo rewards couldn’t be loaded." />
@@ -64,7 +65,7 @@ export function Claims({ api }) {
               <span>{source.name}</span><span className="tabular-nums">{points(source.points)}</span>
             </li>)}
           </ul>
-        </details> : <p className="mt-3 text-sm"><a href="#cards" className="text-link">Go to my cards</a> to add a card with statement credits.</p>}
+        </details> : <p className="mt-3 text-sm"><Link to="/cards" className="text-link">Go to my cards</Link> to add a card with statement credits.</p>}
       </section>
       {notice && <p className="text-sm font-medium text-brand" role="status">{notice}</p>}
       <section className="space-y-3" aria-labelledby="offers-heading">

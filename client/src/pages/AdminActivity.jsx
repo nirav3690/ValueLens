@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Search, ReceiptText } from 'lucide-react'
 import { EmptyState, Modal, PageHeading, RequestState, useResource } from '../components/ui.jsx'
 import { ApiError, errorMessage } from '../services/api.js'
@@ -16,7 +17,7 @@ export function AdminActivity({ api, kind }) {
   const [page, setPage] = useState(1)
   const claims = kind === 'claims'
   return <div className="space-y-5">
-    <PageHeading title={claims ? 'Claims management' : 'All transactions'} action={claims && <a className="button primary" href="#admin-offers">Manage claim offers</a>}>
+    <PageHeading title={claims ? 'Claims management' : 'All transactions'} action={claims && <Link className="button primary" to="/admin-offers">Manage claim offers</Link>}>
       {claims ? 'Review demo redemptions across accounts and reverse claims when points should be returned.' : 'Review transaction activity across all member accounts.'}
     </PageHeading>
     <form className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setPage(1) }}>

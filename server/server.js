@@ -1,8 +1,10 @@
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const bcrypt = require('bcryptjs');
 const { connectDB, getDbStatus } = require('./src/config/db');
+const requestLogger = require('./src/middleware/requestLogger');
 const errorHandler = require('./src/middleware/errorHandler');
 const inMemoryStore = require('./src/models/inMemoryStore');
 const { SEED_CARDS } = require('./src/data/seedData');
@@ -23,6 +25,8 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(requestLogger);
+app.use(express.static(path.join(__dirname, 'public')));
 
 // Populate in-memory seed catalog so endpoints have data immediately
 for (const card of SEED_CARDS) {
@@ -62,6 +66,7 @@ app.get('/', (req, res) => {
   res.json({
     message: 'Welcome to ValueLens API Engine - Benefit Underutilization Analytics',
     documentation: '/api/health',
+    apiGuide: '/api-guide.html',
     version: '1.0.0',
   });
 });

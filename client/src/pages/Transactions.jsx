@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Plus, ReceiptText, Search, ShieldCheck, Upload } from 'lucide-react'
 import { EmptyState, Modal, PageHeading, RequestState, useList } from '../components/ui.jsx'
 import { currencyFormatter } from '../dashboard/metrics.js'
@@ -155,7 +156,7 @@ function AddTransaction({ api, defaultCurrency, onClose, onAdded }) {
     <RequestState {...cards} fallback="Your cards couldn’t be loaded." />
     {cards.data?.length === 0 && <div className="space-y-4">
       <p className="text-sm text-muted">Add a card to your portfolio first.</p>
-      <a className="button primary" href="#cards" onClick={onClose}>Go to my cards</a>
+      <Link className="button primary" to="/cards" onClick={onClose}>Go to my cards</Link>
     </div>}
     {!!cards.data?.length && <form className="grid gap-4" onSubmit={submit}>
       <div className="field">

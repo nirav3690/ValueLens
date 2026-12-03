@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ArrowRight, CreditCard, PieChart, ReceiptText } from 'lucide-react'
 import { Brand } from './components/ui.jsx'
 import { ApiError, errorMessage, requestJson } from './services/api.js'
@@ -39,7 +40,7 @@ export function Auth({ onAuthenticated, notice, initialRegister = false }) {
     <main className="auth-main">
       <div className="auth-form">
         <Brand />
-        <a href="#home" className="mt-4 block w-fit text-sm text-link">← Back to home</a>
+        <Link to="/" className="mt-4 block w-fit text-sm text-link">← Back to home</Link>
         <h1 className="mt-9 text-3xl font-semibold tracking-tight">{register ? 'Create your account' : 'Sign in to ValueLens'}</h1>
         <p className="mt-2.5 text-sm leading-relaxed text-muted">
           {register ? 'Set up an account to track your credit card benefits.' : 'See the benefits you’ve used and what’s still available.'}

@@ -20,6 +20,16 @@
       "key": "userCardId",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "offerId",
+      "value": "cashback",
+      "type": "string"
     }
   ],
   "item": [
@@ -358,6 +368,189 @@
           "raw": "{{baseUrl}}/transactions/demo-seed",
           "host": ["{{baseUrl}}"],
           "path": ["transactions", "demo-seed"]
+        }
+      }
+    },
+    {
+      "name": "20. Benefits - Get Tracked Card Benefits",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/benefits",
+          "host": ["{{baseUrl}}"],
+          "path": ["benefits"]
+        }
+      }
+    },
+    {
+      "name": "21. Benefits - Log Cycle Benefit Visit",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestId\": \"postman-visit-1\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/benefits/{{userCardId}}/benefit-lounge/visits",
+          "host": ["{{baseUrl}}"],
+          "path": ["benefits", "{{userCardId}}", "benefit-lounge", "visits"]
+        }
+      }
+    },
+    {
+      "name": "22. Rewards - Get Balance, Offers & Claims History",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/rewards",
+          "host": ["{{baseUrl}}"],
+          "path": ["rewards"]
+        }
+      }
+    },
+    {
+      "name": "23. Rewards - Claim Partner Offer",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"offerId\": \"{{offerId}}\",\n  \"requestId\": \"postman-claim-1\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/rewards/claims",
+          "host": ["{{baseUrl}}"],
+          "path": ["rewards", "claims"]
+        }
+      }
+    },
+    {
+      "name": "24. Admin - Platform Overview",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/overview",
+          "host": ["{{baseUrl}}"],
+          "path": ["admin", "overview"]
+        }
+      }
+    },
+    {
+      "name": "25. Admin - Toggle Reward Offer Availability (PATCH)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"archived\": false\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/offers/{{offerId}}/availability",
+          "host": ["{{baseUrl}}"],
+          "path": ["admin", "offers", "{{offerId}}", "availability"]
+        }
+      }
+    },
+    {
+      "name": "26. Error - Unauthorized Analytics Request (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Returns 401 Unauthorized without Bearer token', function () {",
+              "  pm.response.to.have.status(401);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/analytics/underutilization",
+          "host": ["{{baseUrl}}"],
+          "path": ["analytics", "underutilization"]
+        }
+      }
+    },
+    {
+      "name": "27. Error - Invalid Reward Offer Claim Input (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Returns 400 Bad Request for unknown offerId', function () {",
+              "  pm.response.to.have.status(400);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"offerId\": \"unknown-offer\",\n  \"requestId\": \"postman-invalid-claim\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/rewards/claims",
+          "host": ["{{baseUrl}}"],
+          "path": ["rewards", "claims"]
+        }
+      }
+    },
+    {
+      "name": "28. Error - Non-Admin Access to Admin Route (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Returns 403 Forbidden for standard member token', function () {",
+              "  pm.response.to.have.status(403);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/overview",
+          "host": ["{{baseUrl}}"],
+          "path": ["admin", "overview"]
         }
       }
     }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { Dashboard } from '../dashboard/Dashboard.jsx'
 import { dashboardDemo } from '../data/dashboardDemo.js'
 
@@ -8,7 +9,9 @@ export default function Demo() {
     currency: dashboardDemo.currency,
     summary: { totalEntitledValue: 0, totalClaimedValue: 0, totalUnclaimedValue: 0 },
   } : undefined
-  return <main className="page-content">
-    <Dashboard data={data} status={state === 'missing' ? 'ready' : state} name="Akshay" demo onRetry={() => setState('ready')} />
-  </main>
+  return <MemoryRouter>
+    <main className="page-content">
+      <Dashboard data={data} status={state === 'missing' ? 'ready' : state} name="Akshay" demo onRetry={() => setState('ready')} />
+    </main>
+  </MemoryRouter>
 }

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { ArrowRight, ChartNoAxesCombined, Check, CircleDollarSign, CreditCard, Gift } from 'lucide-react'
 import { EmptyState, PageHeading } from '../components/ui.jsx'
 import { BenefitBreakdown, BenefitPieChart, CategoryBarChart, MonthlyLineChart } from './BenefitCharts.jsx'
@@ -18,9 +19,9 @@ function SummaryCard({ label, value, icon: Icon, highlighted }) {
 
 function GettingStarted({ setup }) {
   const steps = [
-    { label: 'Add a card', description: 'Choose a card from the catalog to see its perks.', done: setup.hasCard, href: '#cards', action: 'Go to my cards' },
-    { label: 'Import a statement', description: 'Upload a CSV or add your first purchase.', done: setup.hasTransactions, href: '#transactions', action: 'Go to transactions' },
-    { label: 'Explore your benefits', description: 'Check remaining credits, lounge visits, and reset dates.', href: '#benefits', action: 'View benefits' },
+    { label: 'Add a card', description: 'Choose a card from the catalog to see its perks.', done: setup.hasCard, href: '/cards', action: 'Go to my cards' },
+    { label: 'Import a statement', description: 'Upload a CSV or add your first purchase.', done: setup.hasTransactions, href: '/transactions', action: 'Go to transactions' },
+    { label: 'Explore your benefits', description: 'Check remaining credits, lounge visits, and reset dates.', href: '/benefits', action: 'View benefits' },
   ]
   return <section className="surface p-5 sm:p-6" aria-label="Getting started">
     <h2 className="font-semibold">{setup.hasCard ? 'Finish setting up your portfolio' : 'No benefit data yet'}</h2>
@@ -31,7 +32,7 @@ function GettingStarted({ setup }) {
           <p className="mt-1 text-xs text-muted">{description}</p>
         </div>
         {done ? <span className="tag tag-brand"><Check size={14} aria-hidden="true" /> Done</span> :
-          <a href={href} className="text-link text-sm">{action} <span aria-hidden="true">→</span></a>}
+          <Link to={href} className="text-link text-sm">{action} <span aria-hidden="true">→</span></Link>}
       </li>)}
     </ol>
   </section>
@@ -46,9 +47,9 @@ function BenefitInsights({ benefits, money, computedAt, showRecommendations }) {
     <div className="benefit-heading">
       <div><h2 className="font-semibold">Top unclaimed benefits</h2>
         <p className="mt-1 text-sm text-muted">Your highest-value unused benefits.</p></div>
-      {showRecommendations && <a className="text-link flex w-fit items-center gap-1.5 text-sm" href="#recommendations">
+      {showRecommendations && <Link className="text-link flex w-fit items-center gap-1.5 text-sm" to="/recommendations">
         View recommendations <ArrowRight size={16} aria-hidden="true" />
-      </a>}
+      </Link>}
     </div>
     {benefits?.length ? <ul className="divide-y divide-line border-t border-line">
       {benefits.map((benefit, index) => {
@@ -88,7 +89,7 @@ export function Dashboard({ data, status = 'ready', name, demo = false, error, o
     <PageHeading title={name ? 'Welcome, ' + name : 'Benefit overview'} action={ready && data.currency &&
       <span className="reporting-currency">
         Reporting currency <strong>{data.currency}</strong>
-        {profileLink && <a className="text-link ml-1" href={profileLink}>Change</a>}
+        {profileLink && <Link className="text-link ml-1" to={profileLink}>Change</Link>}
       </span>}>
       {ready && data.card?.name ?
         [data.card.issuer, data.card.name, data.card.lastFour && '•••• ' + data.card.lastFour].filter(Boolean).join(' · ') :
@@ -107,7 +108,7 @@ export function Dashboard({ data, status = 'ready', name, demo = false, error, o
             <tbody>{categories.map(category => <tr className="border-b border-line last:border-0" key={category.name}><th className="py-2 font-medium">{category.name}</th><td className="px-3 py-2 text-right tabular-nums">{money(category.claimed)}</td><td className="py-2 text-right tabular-nums">{money(category.unclaimed)}</td></tr>)}</tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-muted">All amounts use {data.currency}. {addCardLink && <a href="#transactions" className="text-link">Review your transaction matches →</a>}</p>
+        <p className="mt-3 text-xs text-muted">All amounts use {data.currency}. {addCardLink && <Link to="/transactions" className="text-link">Review your transaction matches →</Link>}</p>
       </details>
       <section aria-label="Benefit summary" className="summary-grid">
         <SummaryCard label="Total benefit value" value={money(summary?.totalEntitledValue)} icon={Gift} />
@@ -127,7 +128,7 @@ export function Dashboard({ data, status = 'ready', name, demo = false, error, o
       </section>
       {issuer && <IssuerInsights request={issuer} money={money} onRetry={onIssuerRetry} />}
     </> : status === 'empty' ? !showSetup && <EmptyState icon={CreditCard} title="No benefit data yet"
-      action={addCardLink && <a className="button primary" href={addCardLink}>Go to my cards <ArrowRight size={16} aria-hidden="true" /></a>}>
+      action={addCardLink && <Link className="button primary" to={addCardLink}>Go to my cards <ArrowRight size={16} aria-hidden="true" /></Link>}>
       Your benefit activity will appear here when you add eligible cards to your portfolio.
     </EmptyState> : <section className="surface p-5" role={status === 'loading' ? 'status' : 'alert'} aria-busy={status === 'loading'}>
       {status === 'loading' ? <p className="text-sm text-muted">Loading benefit data…</p> : status === 'unauthorized' ? <>

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { CreditCard, Gift, Library, ReceiptText, ShieldCheck, Users } from 'lucide-react'
 import { PageHeading, RequestState, useResource } from '../components/ui.jsx'
 import { ApiError } from '../services/api.js'
@@ -17,7 +18,7 @@ export function AdminOverview({ api }) {
     ['Demo redemptions', 'demoClaims', Gift], ['Available catalog cards', 'catalogCards', Library],
   ]
   return <div className="space-y-5">
-    <PageHeading title="Administration" action={<a href="#admin-users" className="button primary">View users</a>}>
+    <PageHeading title="Administration" action={<Link to="/admin-users" className="button primary">View users</Link>}>
       Monitor ValueLens accounts and platform activity.
     </PageHeading>
     <RequestState {...overview} fallback="The admin overview couldn’t be loaded." />
@@ -25,11 +26,11 @@ export function AdminOverview({ api }) {
       <section className="surface p-5" aria-labelledby="admin-controls-heading">
         <h2 id="admin-controls-heading" className="font-semibold">Administration controls</h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[
-          ['#admin-users', 'Users', 'Search accounts and inspect member activity.'],
-          ['#admin-transactions', 'All transactions', 'View purchases across member accounts.'],
-          ['#admin-claims', 'Claims management', 'Review redemptions and return demo points.'],
-          ['#admin-offers', 'Claim offers', 'Add, edit, remove, and restore reward offers.'],
-        ].map(([href, title, description]) => <a key={href} href={href} className="rounded-xl border border-line p-4 hover:bg-canvas"><h3 className="text-sm font-semibold text-brand">{title} →</h3><p className="mt-2 text-xs leading-relaxed text-muted">{description}</p></a>)}</div>
+          ['/admin-users', 'Users', 'Search accounts and inspect member activity.'],
+          ['/admin-transactions', 'All transactions', 'View purchases across member accounts.'],
+          ['/admin-claims', 'Claims management', 'Review redemptions and return demo points.'],
+          ['/admin-offers', 'Claim offers', 'Add, edit, remove, and restore reward offers.'],
+        ].map(([href, title, description]) => <Link key={href} to={href} className="rounded-xl border border-line p-4 hover:bg-canvas"><h3 className="text-sm font-semibold text-brand">{title} →</h3><p className="mt-2 text-xs leading-relaxed text-muted">{description}</p></Link>)}</div>
       </section>
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Platform totals">
         {stats.map(([label, key, Icon]) => <article key={key} className="surface p-5">
@@ -40,7 +41,7 @@ export function AdminOverview({ api }) {
       </section>
       <section className="surface" aria-labelledby="recent-users-heading">
         <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-          <h2 className="font-semibold" id="recent-users-heading">Recently registered</h2><a href="#admin-users" className="text-link text-sm">All users →</a>
+          <h2 className="font-semibold" id="recent-users-heading">Recently registered</h2><Link to="/admin-users" className="text-link text-sm">All users →</Link>
         </header>
         {overview.data.recentUsers.length === 0 && <p className="p-5 text-sm text-muted">No accounts have been registered.</p>}
         <ul className="divide-y divide-line">{overview.data.recentUsers.map(user => <li key={user.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
@@ -48,10 +49,10 @@ export function AdminOverview({ api }) {
           <div className="text-right"><span className="tag">{user.role === 'admin' ? 'Administrator' : 'Member'}</span><p className="mt-1 text-xs text-muted">{joinedDate(user.createdAt)}</p></div>
         </li>)}</ul>
       </section>
-      <a href="#admin-catalog" className="surface flex flex-wrap items-center justify-between gap-3 p-5">
+      <Link to="/admin-catalog" className="surface flex flex-wrap items-center justify-between gap-3 p-5">
         <div><h2 className="font-semibold">Card catalog</h2><p className="mt-1 text-sm text-muted">Maintain the card templates and benefit rules available to members.</p></div>
         <span className="text-link text-sm">Manage catalog →</span>
-      </a>
+      </Link>
     </>}
   </div>
 }

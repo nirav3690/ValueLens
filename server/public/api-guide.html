@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ValueLens API Reference Guide</title>
+    <style>
+      body { font-family: system-ui, -apple-system, sans-serif; max-width: 820px; margin: 2.5rem auto; padding: 0 1.25rem; color: #1f2937; line-height: 1.6; }
+      h1, h2 { color: #0f172a; }
+      code { background: #f1f5f9; padding: 0.15rem 0.35rem; border-radius: 4px; font-size: 0.92em; }
+      table { width: 100%; border-collapse: collapse; margin: 1rem 0 2rem; }
+      th, td { text-align: left; border-bottom: 1px solid #e2e8f0; padding: 0.55rem 0.75rem; }
+      th { background: #f8fafc; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <h1>ValueLens REST API Guide</h1>
+    <p>Static reference asset served by Express (<code>express.static</code>) alongside JSON API routes under <code>/api</code>.</p>
+    <h2>Primary Endpoint Groups</h2>
+    <table>
+      <thead>
+        <tr><th>Prefix</th><th>Authentication</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>/api/health</code></td><td>Public</td><td>Service health and MongoDB connection mode</td></tr>
+        <tr><td><code>/api/auth/*</code></td><td>Public / Bearer</td><td>Registration, login, profile update, session validation</td></tr>
+        <tr><td><code>/api/cards/*</code></td><td>Public catalog / Bearer</td><td>Credit card catalog and user wallet enrollment</td></tr>
+        <tr><td><code>/api/transactions/*</code></td><td>Bearer</td><td>Spend entry, CSV import, transaction history</td></tr>
+        <tr><td><code>/api/benefits/*</code></td><td>Bearer</td><td>Cycle benefit tracking and visit redemption</td></tr>
+        <tr><td><code>/api/rewards/*</code></td><td>Bearer</td><td>Partner reward offers and credit claims</td></tr>
+        <tr><td><code>/api/analytics/*</code></td><td>Bearer</td><td>Utilization totals, category breakdown, monthly trend</td></tr>
+        <tr><td><code>/api/nudges/*</code></td><td>Bearer</td><td>Expiring credit reminders</td></tr>
+        <tr><td><code>/api/admin/*</code></td><td>Bearer + Admin</td><td>Platform catalog, offers, users, and claim reversals</td></tr>
+      </tbody>
+    </table>
+  </body>
+</html>
+
