@@ -12,9 +12,9 @@ const getCardsCatalog = async (req, res, next) => {
     let cards;
 
     if (isConnected) {
-      cards = await Card.find();
+      cards = await Card.find({ archived: { $ne: true } });
     } else {
-      cards = inMemoryStore.getAllCards();
+      cards = inMemoryStore.getAllCards().filter(card => !card.archived);
     }
 
     res.status(200).json({
@@ -65,7 +65,7 @@ const addUserCard = async (req, res, next) => {
 
     let enrolledCard;
     if (isConnected) {
-      if (!(await Card.exists({ _id: cardId }))) {
+      if (!(await Card.exists({ _id: cardId, archived: { $ne: true } }))) {
         return res.status(404).json({ success: false, message: 'Catalog card not found.' });
       }
       enrolledCard = await UserCard.create({
@@ -77,7 +77,7 @@ const addUserCard = async (req, res, next) => {
       enrolledCard = await enrolledCard.populate('cardId');
     } else {
       const card = inMemoryStore.findCardById(cardId);
-      if (!card) {
+      if (!card || card.archived) {
         return res.status(404).json({ success: false, message: 'Catalog card not found.' });
       }
       enrolledCard = inMemoryStore.addUserCard({

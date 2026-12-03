@@ -48,6 +48,7 @@ button:disabled { opacity: .6; }
     @apply fixed inset-0 m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-md overflow-y-auto rounded-2xl border border-line bg-white p-5 text-ink shadow-xl sm:p-6;
   }
   .dialog::backdrop { background: rgb(19 38 65 / .45); }
+  .dialog-wide { @apply max-w-3xl; }
   .modal-actions { @apply mt-2 flex flex-wrap justify-end gap-2.5; }
   .dialog > .modal-actions { @apply mt-5; }
 
@@ -55,6 +56,19 @@ button:disabled { opacity: .6; }
   .tag-brand { @apply bg-tint text-brand; }
   .tag-blue { @apply bg-[#edf3fb] text-[#385783]; }
   .tag-amber { @apply bg-[#fff1d9] text-[#7b4d10]; }
+
+  .brand-lockup {
+    @apply relative block w-44 max-w-full overflow-hidden;
+    aspect-ratio: 5.82;
+  }
+  .brand-lockup img {
+    position: absolute;
+    width: 176%;
+    max-width: none;
+    left: -40.4%;
+    top: -232%;
+    mix-blend-mode: multiply;
+  }
 
   .auth-layout { @apply mx-auto grid min-h-dvh max-w-[100rem] grid-cols-1 md:grid-cols-2; }
   .auth-main { @apply grid content-center justify-items-center px-6 py-12 sm:px-10; }
@@ -110,6 +124,11 @@ button:disabled { opacity: .6; }
   .benefit-row { @apply grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 px-4 py-3.5 sm:px-5; }
   .portfolio-grid { @apply grid gap-4 sm:grid-cols-2 xl:grid-cols-3; }
   .portfolio-card { @apply m-3 min-h-36 rounded-xl border border-line bg-tint p-4 break-words; }
+  .benefit-photo { @apply h-16 w-20 shrink-0 rounded-lg bg-tint object-cover sm:h-20 sm:w-28; }
+  .offer-photo { @apply block aspect-[2/1] h-auto w-full bg-tint object-cover; }
+  .benefit-progress { @apply block h-1.5 w-full overflow-hidden rounded-full bg-tint; accent-color: var(--color-brand); }
+  .benefit-progress::-webkit-progress-bar { background: var(--color-tint); }
+  .benefit-progress::-webkit-progress-value { background: var(--color-brand); }
 
   .transaction-toolbar { @apply flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5; }
   .search-field { @apply flex w-full max-w-60 items-center gap-2 rounded-lg border border-line px-3 text-muted focus-within:border-brand; }

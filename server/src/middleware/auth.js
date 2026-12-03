@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const inMemoryStore = require('../models/inMemoryStore');
 const { getDbStatus } = require('../config/db');
+const getJwtSecret = require('../config/jwtSecret');
 
 const protect = async (req, res, next) => {
   let token;
@@ -18,7 +19,7 @@ const protect = async (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'valuelens_super_secure_jwt_secret_nirav_2026');
+    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
     const { isConnected } = getDbStatus();
 
     let user;
@@ -46,5 +47,12 @@ const protect = async (req, res, next) => {
   }
 };
 
-module.exports = { protect };
+function requireAdmin(req, res, next) {
+  if (req.user?.role !== 'admin') {
+    return res.status(403).json({ success: false, message: 'An administrator account is required.' });
+  }
+  next();
+}
+
+module.exports = { protect, requireAdmin };
 

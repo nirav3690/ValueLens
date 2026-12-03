@@ -1,23 +1,28 @@
 import { useState } from 'react'
 import { CreditCard, Plus, Trash2 } from 'lucide-react'
-import { EmptyState, Modal, PageHeading, RequestState, useList } from '../components/ui.jsx'
+import { EmptyState, Modal, PageHeading, RequestState, useList, useResource } from '../components/ui.jsx'
 import { currencyFormatter } from '../dashboard/metrics.js'
 import { ApiError, errorMessage, requestJson } from '../services/api.js'
+import { mapAnalytics } from '../services/analyticsService.js'
 
 const usd = currencyFormatter('USD')
 
 export function Cards({ api }) {
   const wallet = useList(api, '/cards/my-cards')
+  const value = useResource(api, '/analytics/underutilization', mapAnalytics)
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState(null)
   const [notice, setNotice] = useState('')
+  const money = currencyFormatter(value.data?.currency, { omitTrailingZeros: false })
+  const valuesByCard = new Map(value.data?.cardValues.map(card => [String(card.userCardId), card]))
 
   return <div className="space-y-5">
     <PageHeading title="My cards" action={<button type="button" className="button primary" disabled={!wallet.data}
       onClick={() => setAdding(true)}><Plus size={18} aria-hidden="true" /> Add card</button>}>
-      Manage the cards you track in ValueLens.
+      Manage your cards and compare estimated benefit value with annual fees.
     </PageHeading>
     <RequestState {...wallet} fallback="Your cards couldn’t be loaded." />
+    {value.error && <RequestState error={value.error} retry={value.retry} fallback="Card values couldn’t be loaded." />}
     {notice && <p className="text-sm text-brand" role="status">{notice}</p>}
     {wallet.data?.length === 0 && <EmptyState icon={CreditCard} title="Your portfolio is empty">
       Add a card from the catalog to see its credits, lounge access, and other benefits.
@@ -26,6 +31,7 @@ export function Cards({ api }) {
       {wallet.data.map(enrolled => {
         const card = enrolled.cardId
         const name = enrolled.customNickname || card?.name || 'Enrolled card'
+        const stats = valuesByCard.get(String(enrolled._id))
         return <li key={enrolled._id} className="surface overflow-hidden">
           <div className="portfolio-card">
             <p className="text-xs font-semibold text-brand">{card?.issuer || 'Credit card'}</p>
@@ -36,9 +42,14 @@ export function Cards({ api }) {
               <span className="text-muted">{card?.network}</span>
             </div>
           </div>
+          {stats && <dl className="mx-4 grid grid-cols-3 gap-2 border-b border-line pb-3 text-xs">
+            <div><dt className="text-muted">Annual fee</dt><dd className="mt-1 font-semibold">{money(stats.annualFee)}</dd></div>
+            <div><dt className="text-muted">Value used</dt><dd className="mt-1 font-semibold">{money(stats.claimed)}</dd></div>
+            <div><dt className="text-muted">Net value</dt><dd className={'mt-1 font-semibold ' + (stats.netValue < 0 ? 'text-danger' : 'text-brand')}>{money(stats.netValue)}</dd></div>
+          </dl>}
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <span className="text-xs text-muted">
-              {Number.isFinite(card?.annualFee) && usd(card.annualFee) + ' annual fee'}
+              {!stats && Number.isFinite(card?.annualFee) && usd(card.annualFee) + ' annual fee'}
               {enrolled.status === 'paused' && ' · Paused'}
             </span>
             <button type="button" className="icon-button" aria-label={'Remove ' + name} onClick={() => setRemoving({ enrolled, name })}>
@@ -50,11 +61,13 @@ export function Cards({ api }) {
     </ul>}
     {adding && <AddCard api={api} onClose={() => setAdding(false)} onAdded={card => {
       wallet.setData(rows => [...rows, card])
+      value.retry()
       setAdding(false)
       setNotice('Card added to your portfolio.')
     }} />}
     {removing && <RemoveCard api={api} {...removing} onClose={() => setRemoving(null)} onRemoved={() => {
       wallet.setData(rows => rows.filter(card => card._id !== removing.enrolled._id))
+      value.retry()
       setRemoving(null)
       setNotice('Card removed from your portfolio.')
     }} />}
