@@ -26,6 +26,7 @@ const userSchema = new mongoose.Schema({
     uppercase: true,
     enum: ['USD', 'INR', 'EUR', 'GBP', 'CAD', 'AUD', 'SGD'],
   },
+  role: { type: String, enum: ['user', 'admin'], default: 'user' },
   createdAt: {
     type: Date,
     default: Date.now,

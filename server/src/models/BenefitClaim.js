@@ -39,6 +39,12 @@ const benefitClaimSchema = new mongoose.Schema({
     validate: Number.isFinite,
     default: 0,
   },
+  visits: [{
+    _id: false,
+    requestId: { type: String, required: true },
+    recordedAt: { type: Date, required: true },
+    units: { type: Number, min: 1, default: 1 },
+  }],
   transactionIds: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Transaction',
@@ -50,6 +56,7 @@ const benefitClaimSchema = new mongoose.Schema({
 });
 
 benefitClaimSchema.index({ userId: 1 });
+benefitClaimSchema.index({ userId: 1, userCardId: 1, benefitId: 1, cycleStart: 1 }, { unique: true });
 
 module.exports = mongoose.model('BenefitClaim', benefitClaimSchema);
 

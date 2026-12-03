@@ -4,6 +4,8 @@ Start the [backend](../server/README.md) on port 5000. From the client directory
 
 Vite proxies `/api` to the local backend. Set `VITE_API_BASE_URL` in `.env.local` to the public API origin followed by `/api` when the API is hosted separately. For a same-origin production build, route `/api` to the backend at the hosting layer. From `client/`, run `npm test` and `npm run build` to verify the client.
 
+Vite forwards `/api` requests to http://127.0.0.1:5000 by default. Set `VALUELENS_API_TARGET` in the client `.env.local` or shell when starting Vite to use a backend on another port.
+
 ## Account workflows
 
 - **Sign in or register** through the backend. The JWT is kept in browser session storage and checked via `/api/auth/me` when the tab reloads. Sign-out or a rejected session clears it.
@@ -12,6 +14,12 @@ Vite proxies `/api` to the local backend. Set `VITE_API_BASE_URL` in `.env.local
 - **Overview** reuses the analytics dashboard, including monthly history and the API's top unclaimed benefits.
 - **Recommendations** shows urgency and lets you mark a recommendation read, dismiss it, or mark a redemption you completed. The status update is recorded in ValueLens.
 - **Profile** displays account details and saves your preferred reporting currency via `PUT /api/auth/preferences`, updating Overview analytics and transaction defaults.
+- **First-time setup** links an empty portfolio to enrollment, statement import, and the benefits page.
+- **Import CSV** in Transactions accepts a statement for one enrolled card and previews every row before submission. Use `date,merchant,amount,currency,category,transaction_id`. Date must be YYYY-MM-DD. The final three columns are optional. Supply a unique transaction ID for distinct purchases with the same date, merchant, amount, and currency. The preview excludes invalid and duplicate rows.
+- **Benefits** shows cycle balances and reset dates in UTC. Recording a lounge visit updates the current cycle and the analytics dashboard.
+- **Claims** is a separate simulated rewards catalog for travel, dining, gift cards, subscriptions, and cashback. Claim a sample offer to see the points balance and recent claims update. Each US dollar in unused statement credits represents 100 demo points, with claim costs deducted from that balance.
+- **My cards** shows each card’s annual fee, value used, and net value in the reporting currency.
+- Administrators use a dedicated workspace with **Admin overview**, **Users**, **Transactions**, **Claims management**, **Claim offers**, **Admin catalog**, and **Account settings**. The overview shows platform totals and shortcuts to administration controls. Transactions and claims support searching across accounts. Claims management can reverse demo claims and return points once. Claim offers supports creation, pricing, editing, removal, and restoration. The card catalog supports removing existing benefits, with confirmation before saving. These pages require an administrator role. See the server README for administrator setup.
 
 The analytics fixture is available on the development server at `/?demo=1`. Production builds exclude the fixture.
 

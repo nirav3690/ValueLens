@@ -16,6 +16,27 @@ function SummaryCard({ label, value, icon: Icon, highlighted }) {
   </div>
 }
 
+function GettingStarted({ setup }) {
+  const steps = [
+    { label: 'Add a card', description: 'Choose a card from the catalog to see its perks.', done: setup.hasCard, href: '#cards', action: 'Go to my cards' },
+    { label: 'Import a statement', description: 'Upload a CSV or add your first purchase.', done: setup.hasTransactions, href: '#transactions', action: 'Go to transactions' },
+    { label: 'Explore your benefits', description: 'Check remaining credits, lounge visits, and reset dates.', href: '#benefits', action: 'View benefits' },
+  ]
+  return <section className="surface p-5 sm:p-6" aria-label="Getting started">
+    <h2 className="font-semibold">{setup.hasCard ? 'Finish setting up your portfolio' : 'No benefit data yet'}</h2>
+    <ol className="mt-3 divide-y divide-line">
+      {steps.map(({ label, description, done, href, action }) => <li key={label} className="flex flex-wrap items-center justify-between gap-2 py-3">
+        <div>
+          <p className="text-sm font-semibold">{label}</p>
+          <p className="mt-1 text-xs text-muted">{description}</p>
+        </div>
+        {done ? <span className="tag tag-brand"><Check size={14} aria-hidden="true" /> Done</span> :
+          <a href={href} className="text-link text-sm">{action} <span aria-hidden="true">→</span></a>}
+      </li>)}
+    </ol>
+  </section>
+}
+
 function BenefitInsights({ benefits, money, computedAt, showRecommendations }) {
   const computed = computedAt ? new Date(computedAt) : null
   const daysLeft = computed && Number.isFinite(computed.getTime()) ?
@@ -59,6 +80,8 @@ export function Dashboard({ data, status = 'ready', name, demo = false, error, o
   const categories = usableCategories(data?.categories)
   const months = usableMonths(data?.months)
   const ready = status === 'ready' && Boolean(data)
+  const setup = data?.setup
+  const showSetup = addCardLink && setup && (!setup.hasCard || !setup.hasTransactions)
 
   return <div className="space-y-5">
     {demo && <p className="tag tag-brand" role="status">Demo data</p>}
@@ -71,7 +94,21 @@ export function Dashboard({ data, status = 'ready', name, demo = false, error, o
         [data.card.issuer, data.card.name, data.card.lastFour && '•••• ' + data.card.lastFour].filter(Boolean).join(' · ') :
         'See how much of your card benefit value you’ve used and what’s still available.'}
     </PageHeading>
+    {showSetup && <GettingStarted setup={setup} />}
     {ready ? <>
+      <details className="surface px-5 py-4 text-sm">
+        <summary className="cursor-pointer font-semibold text-brand">How these estimates are calculated</summary>
+        <p className="mt-3 max-w-3xl leading-relaxed text-muted">Your activity is matched against sample card catalog rules. Total benefit value combines statement credit limits, estimated lounge visit value, and protection coverage limits. Used value reflects matched credits, recorded lounge visits, and eligible protected purchases. Coverage limits and unused perks are estimates.</p>
+        <p className="mt-2 max-w-3xl leading-relaxed text-muted">A purchase amount is spending. Only its eligible benefit value contributes to utilization. Bank confirmation and current issuer terms determine your actual entitlement.</p>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full max-w-2xl text-left text-xs">
+            <caption className="sr-only">Sources of the dashboard benefit estimates</caption>
+            <thead><tr className="border-b border-line"><th className="py-2 font-medium text-muted">Benefit source</th><th className="px-3 py-2 text-right font-medium text-muted">Used value</th><th className="py-2 text-right font-medium text-muted">Unused value</th></tr></thead>
+            <tbody>{categories.map(category => <tr className="border-b border-line last:border-0" key={category.name}><th className="py-2 font-medium">{category.name}</th><td className="px-3 py-2 text-right tabular-nums">{money(category.claimed)}</td><td className="py-2 text-right tabular-nums">{money(category.unclaimed)}</td></tr>)}</tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-xs text-muted">All amounts use {data.currency}. {addCardLink && <a href="#transactions" className="text-link">Review your transaction matches →</a>}</p>
+      </details>
       <section aria-label="Benefit summary" className="summary-grid">
         <SummaryCard label="Total benefit value" value={money(summary?.totalEntitledValue)} icon={Gift} />
         <SummaryCard label="Claimed value" value={money(summary?.totalClaimedValue)} icon={Check} />
@@ -89,7 +126,7 @@ export function Dashboard({ data, status = 'ready', name, demo = false, error, o
         <BenefitBreakdown categories={categories} money={money} />
       </section>
       {issuer && <IssuerInsights request={issuer} money={money} onRetry={onIssuerRetry} />}
-    </> : status === 'empty' ? <EmptyState icon={CreditCard} title="No benefit data yet"
+    </> : status === 'empty' ? !showSetup && <EmptyState icon={CreditCard} title="No benefit data yet"
       action={addCardLink && <a className="button primary" href={addCardLink}>Go to my cards <ArrowRight size={16} aria-hidden="true" /></a>}>
       Your benefit activity will appear here when you add eligible cards to your portfolio.
     </EmptyState> : <section className="surface p-5" role={status === 'loading' ? 'status' : 'alert'} aria-busy={status === 'loading'}>

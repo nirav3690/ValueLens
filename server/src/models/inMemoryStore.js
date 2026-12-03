@@ -12,6 +12,8 @@ class InMemoryStore {
     this.userCards = [];
     this.transactions = [];
     this.benefitClaims = [];
+    this.rewardWallets = new Map();
+    this.rewardOffers = require('../data/rewardOffers').offers.map(offer => ({ ...offer, archived: false }));
     this.nudges = [];
   }
 
@@ -21,6 +23,8 @@ class InMemoryStore {
     this.userCards = [];
     this.transactions = [];
     this.benefitClaims = [];
+    this.rewardWallets = new Map();
+    this.rewardOffers = require('../data/rewardOffers').offers.map(offer => ({ ...offer, archived: false }));
     this.nudges = [];
   }
 
@@ -134,11 +138,12 @@ class InMemoryStore {
     return this.benefitClaims.filter(c => c.userId.toString() === userId.toString());
   }
 
-  findClaim(userId, userCardId, benefitId) {
+  findClaim(userId, userCardId, benefitId, cycleStart) {
     return this.benefitClaims.find(
       c => c.userId.toString() === userId.toString() &&
            c.userCardId.toString() === userCardId.toString() &&
-           c.benefitId === benefitId
+           c.benefitId === benefitId &&
+           (cycleStart == null || new Date(c.cycleStart).getTime() === new Date(cycleStart).getTime())
     );
   }
 

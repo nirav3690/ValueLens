@@ -3,9 +3,10 @@ const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const inMemoryStore = require('../models/inMemoryStore');
 const { getDbStatus } = require('../config/db');
+const getJwtSecret = require('../config/jwtSecret');
 
 const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || 'valuelens_super_secure_jwt_secret_nirav_2026', {
+  return jwt.sign({ id }, getJwtSecret(), {
     expiresIn: process.env.JWT_EXPIRE || '30d',
   });
 };
@@ -60,6 +61,7 @@ const register = async (req, res, next) => {
         id: user._id,
         name: user.name,
         email: user.email,
+        role: user.role || 'user',
         preferredCurrency: user.preferredCurrency,
       },
     });
@@ -107,6 +109,7 @@ const login = async (req, res, next) => {
         id: user._id,
         name: user.name,
         email: user.email,
+        role: user.role || 'user',
         preferredCurrency: user.preferredCurrency,
       },
     });
@@ -126,6 +129,7 @@ const getMe = async (req, res, next) => {
         id: req.user._id,
         name: req.user.name,
         email: req.user.email,
+        role: req.user.role || 'user',
         preferredCurrency: req.user.preferredCurrency,
         createdAt: req.user.createdAt,
       },
@@ -177,6 +181,7 @@ const updatePreferences = async (req, res, next) => {
         id: updatedUser._id,
         name: updatedUser.name,
         email: updatedUser.email,
+        role: updatedUser.role || 'user',
         preferredCurrency: updatedUser.preferredCurrency,
       },
     });

@@ -28,7 +28,7 @@ export async function requestJson(path, { token, signal, method = 'GET', body } 
     if (signal?.aborted || error.name === 'AbortError') throw error
     throw new ApiError('network')
   }
-  if (response.status === 401 || response.status === 403) throw new ApiError('unauthorized', response.status)
+  if (response.status === 401) throw new ApiError('unauthorized', response.status)
   if (!response.ok) {
     const payload = response.status < 500 ? await response.json().catch(() => null) : null
     const message = typeof payload?.message === 'string' ? payload.message : undefined
