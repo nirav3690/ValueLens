@@ -81,6 +81,7 @@ export function mapAnalytics(payload) {
   }
 }
 
-export async function getUnderutilization({ token, signal }) {
-  return mapAnalytics(await getJson('/analytics/underutilization', { token, signal }))
+export async function getUnderutilization({ token, currency, signal }) {
+  const query = currency ? '?currency=' + encodeURIComponent(currency) : ''
+  return mapAnalytics(await getJson('/analytics/underutilization' + query, { token, signal }))
 }

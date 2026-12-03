@@ -11,6 +11,7 @@ Vite proxies `/api` to the local backend. Set `VITE_API_BASE_URL` in `.env.local
 - **Transactions** shows the authenticated user's history. Add a purchase or refund against an enrolled card to see what the backend maps to a statement credit or purchase protection.
 - **Overview** reuses the analytics dashboard, including monthly history and the API's top unclaimed benefits.
 - **Recommendations** shows urgency and lets you mark a recommendation read, dismiss it, or mark a redemption you completed. The status update is recorded in ValueLens.
+- **Profile** displays account details and saves your preferred reporting currency via `PUT /api/auth/preferences`, updating Overview analytics and transaction defaults.
 
 The analytics fixture is available on the development server at `/?demo=1`. Production builds exclude the fixture.
 

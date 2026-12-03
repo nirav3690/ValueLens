@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mapAnalytics } from './analyticsService.js'
+import { getUnderutilization, mapAnalytics } from './analyticsService.js'
 
 const response = (analytics = {}) => ({
   success: true,
@@ -93,4 +93,12 @@ test('keeps positive unclaimed benefits in server order and reporting currency',
   ] }))
   assert.deepEqual(data.topBenefits, [first, second])
   assert.equal(data.computedAt, computedAt)
+})
+
+test('passes optional currency query parameter in getUnderutilization', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(response()))
+  await getUnderutilization({ token: 'tok' })
+  await getUnderutilization({ token: 'tok', currency: 'INR' })
+  assert.equal(fetch.mock.calls[0].arguments[0], '/api/analytics/underutilization')
+  assert.equal(fetch.mock.calls[1].arguments[0], '/api/analytics/underutilization?currency=INR')
 })

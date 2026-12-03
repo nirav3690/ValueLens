@@ -51,7 +51,7 @@ function BenefitInsights({ benefits, money, computedAt, showRecommendations }) {
   </section>
 }
 
-export function Dashboard({ data, status = 'ready', name, demo = false, error, onRetry, onSignIn, addCardLink }) {
+export function Dashboard({ data, status = 'ready', name, demo = false, error, onRetry, onSignIn, addCardLink, profileLink }) {
   const money = currencyFormatter(data?.currency)
   const summary = data?.summary
   const rate = summary?.overallUtilizationPercentage ?? utilization(summary)
@@ -62,7 +62,10 @@ export function Dashboard({ data, status = 'ready', name, demo = false, error, o
   return <div className="space-y-5">
     {demo && <p className="tag tag-brand" role="status">Demo data</p>}
     <PageHeading title={name ? 'Welcome, ' + name : 'Benefit overview'} action={ready && data.currency &&
-      <span className="reporting-currency">Reporting currency <strong>{data.currency}</strong></span>}>
+      <span className="reporting-currency">
+        Reporting currency <strong>{data.currency}</strong>
+        {profileLink && <a className="text-link ml-1" href={profileLink}>Change</a>}
+      </span>}>
       {ready && data.card?.name ?
         [data.card.issuer, data.card.name, data.card.lastFour && '•••• ' + data.card.lastFour].filter(Boolean).join(' · ') :
         'See how much of your card benefit value you’ve used and what’s still available.'}

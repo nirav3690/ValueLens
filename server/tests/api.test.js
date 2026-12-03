@@ -68,9 +68,24 @@ const runApiTests = async () => {
     });
     console.log('✓ 3. User Login validated. Auth token confirmed.');
 
-    // 4. Authenticated Profile
+    // 4. Authenticated Profile & Preferences Update
     const meRes = await axios.get(`${baseUrl}/auth/me`, authHeaders);
     console.log('✓ 4. Auth Middleware verified. Profile retrieved for:', meRes.data.user.name);
+    const prefRes = await axios.put(`${baseUrl}/auth/preferences`, { preferredCurrency: 'inr' }, authHeaders);
+    if (prefRes.data.user.preferredCurrency !== 'INR') {
+      throw new Error('Expected preferredCurrency to update to INR');
+    }
+    await axios.put(`${baseUrl}/auth/preferences`, { preferredCurrency: 'USD' }, authHeaders);
+    let invalidCurrencyRejected = false;
+    try {
+      await axios.put(`${baseUrl}/auth/preferences`, { preferredCurrency: 'INVALID' }, authHeaders);
+    } catch (err) {
+      invalidCurrencyRejected = err.response?.status === 400;
+    }
+    if (!invalidCurrencyRejected) {
+      throw new Error('Expected unsupported currency preference update to return HTTP 400');
+    }
+    console.log('✓ 4b. User currency preference update & validation verified.');
 
     // 5. Fetch Card Catalog
     const catalogRes = await axios.get(`${baseUrl}/cards`);

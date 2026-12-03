@@ -135,6 +135,8 @@ const getMe = async (req, res, next) => {
   }
 };
 
+const SUPPORTED_CURRENCIES = new Set(['USD', 'INR', 'EUR', 'GBP', 'CAD', 'AUD', 'SGD']);
+
 // @desc    Update user preferences (currency, etc)
 // @route   PUT /api/auth/preferences
 // @access  Private
@@ -143,20 +145,28 @@ const updatePreferences = async (req, res, next) => {
     const { preferredCurrency } = req.body;
     const { isConnected } = getDbStatus();
 
-    if (!preferredCurrency) {
+    if (typeof preferredCurrency !== 'string' || !preferredCurrency.trim()) {
       return res.status(400).json({ success: false, message: 'Please provide preferredCurrency' });
+    }
+
+    const normalizedCurrency = preferredCurrency.trim().toUpperCase();
+    if (!SUPPORTED_CURRENCIES.has(normalizedCurrency)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Unsupported currency. Choose one of USD, INR, EUR, GBP, CAD, AUD, SGD.',
+      });
     }
 
     let updatedUser;
     if (isConnected) {
       updatedUser = await User.findByIdAndUpdate(
         req.user._id,
-        { preferredCurrency: preferredCurrency.toUpperCase() },
-        { new: true }
+        { preferredCurrency: normalizedCurrency },
+        { new: true, runValidators: true }
       );
     } else {
       updatedUser = inMemoryStore.updateUser(req.user._id, {
-        preferredCurrency: preferredCurrency.toUpperCase(),
+        preferredCurrency: normalizedCurrency,
       });
     }
 

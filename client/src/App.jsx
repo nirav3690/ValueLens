@@ -1,8 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { Bell, CreditCard, LayoutDashboard, LogOut, ReceiptText } from 'lucide-react'
+import { Bell, CreditCard, LayoutDashboard, LogOut, ReceiptText, User } from 'lucide-react'
 import { Auth } from './Auth.jsx'
 import { Brand, RequestState } from './components/ui.jsx'
 import { Cards } from './pages/Cards.jsx'
+import { Profile } from './pages/Profile.jsx'
 import { Recommendations } from './pages/Recommendations.jsx'
 import { Transactions } from './pages/Transactions.jsx'
 import { ApiError, requestJson } from './services/api.js'
@@ -17,6 +18,7 @@ const pages = [
   ['cards', 'My cards', CreditCard],
   ['transactions', 'Transactions', ReceiptText],
   ['recommendations', 'Recommendations', Bell],
+  ['profile', 'Profile', User],
 ]
 
 function storedToken() {
@@ -89,10 +91,17 @@ export function App() {
     {sessionError && <button type="button" className="button w-fit" onClick={signOut}>Back to sign in</button>}
   </main>
 
-  return <Workspace token={token} user={user} api={api} onExpire={expire} onSignOut={signOut} />
+  return <Workspace
+    token={token}
+    user={user}
+    api={api}
+    onExpire={expire}
+    onSignOut={signOut}
+    onUserUpdated={updated => setSession(previous => ({ ...previous, user: { ...previous.user, ...updated } }))}
+  />
 }
 
-function Workspace({ token, user, api, onExpire, onSignOut }) {
+function Workspace({ token, user, api, onExpire, onSignOut, onUserUpdated }) {
   const [page, setPage] = useState(currentPage)
   const name = user.name.trim()
   const initials = name.split(/\s+/).slice(0, 2).map(word => word.charAt(0).toUpperCase()).join('') || 'U'
@@ -122,10 +131,10 @@ function Workspace({ token, user, api, onExpire, onSignOut }) {
       <header className="topbar">
         <span className="text-sm font-medium text-muted">{pages.find(([id]) => id === page)[1]}</span>
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <a href="#profile" className="flex min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 hover:bg-canvas" title="Profile and currency settings">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-tint text-xs font-semibold text-brand" aria-hidden="true">{initials}</span>
-            <span className="max-w-28 truncate text-sm font-semibold sm:max-w-52" title={name}>{name}</span>
-          </div>
+            <span className="max-w-28 truncate text-sm font-semibold sm:max-w-52">{name}</span>
+          </a>
           <button type="button" className="button sign-out" onClick={onSignOut}>
             <LogOut size={16} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Sign out</span>
           </button>
@@ -133,11 +142,18 @@ function Workspace({ token, user, api, onExpire, onSignOut }) {
       </header>
       <main id="workspace-content" className="page-content" tabIndex={-1}>
         {page === 'overview' && <Suspense fallback={<RequestState loading />}>
-          <AnalyticsDashboard token={token} onSessionExpired={onExpire} addCardLink="#cards" />
+          <AnalyticsDashboard
+            token={token}
+            currency={user.preferredCurrency}
+            onSessionExpired={onExpire}
+            addCardLink="#cards"
+            profileLink="#profile"
+          />
         </Suspense>}
         {page === 'cards' && <Cards api={api} />}
         {page === 'transactions' && <Transactions api={api} defaultCurrency={user.preferredCurrency} />}
         {page === 'recommendations' && <Recommendations api={api} />}
+        {page === 'profile' && <Profile user={user} api={api} onUserUpdated={onUserUpdated} />}
       </main>
     </div>
   </div>

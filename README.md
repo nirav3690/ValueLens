@@ -10,7 +10,7 @@
 | :--- | :--- | :--- | :--- |
 | **Nirav** | **Backend & Analytics** | Express.js REST APIs, JWT Auth & middleware, Entitlement Mapping Algorithm, Underutilization Analytics Engine, Monthly History API, Nudge Generator, Currency Service, Unit/API Tests, Postman Collection | Complete |
 | **Akshay** | **Database & Dashboard** | MongoDB Atlas schema hardening & indexing, `DATABASE.md`, Analytics Dashboard (`client/`) | Integrated into `main` |
-| **Achyut** | **Frontend & User** | React.js + Tailwind CSS authentication, card portfolio, transaction history, and recommendations | Implemented |
+| **Achyut** | **Frontend & User** | React.js + Tailwind CSS authentication, card portfolio, transaction history, recommendations, and profile preferences | Implemented |
 
 ---
 
@@ -24,7 +24,7 @@ ValueLens/
 ├── client/                                 # React + Tailwind frontend and analytics dashboard
 │   ├── README.md                           # Local setup and dashboard API contract
 │   ├── src/dashboard/                      # AnalyticsDashboard, BenefitCharts, metrics
-│   ├── src/pages/                          # Cards, transactions, and recommendations
+│   ├── src/pages/                          # Cards, transactions, recommendations, and profile
 │   └── src/services/                       # API client and analytics response mapper
 └── server/                                 # Nirav's Backend & Analytics Engine
     ├── DATABASE.md                         # Mongoose schemas, validations, & indexes
