@@ -90,6 +90,13 @@ Indexes include MongoDB’s unique _id index, {"userId":1,"status":1}.
 | benefitCreditApplied | Number | No | 0 | min 0; finite number |
 | isProtectionEligible | Boolean | No | false | — |
 | protectionExpiryDate | Date | No | null | — |
+| missedCardRecommendation | Embedded document | No | null | Cross-card alternative with no separate MongoDB ID |
+| missedCardRecommendation.recommendedUserCardId | ObjectId | No | null | References UserCard |
+| missedCardRecommendation.recommendedCardName | String | No | "" | Name of the suggested card |
+| missedCardRecommendation.benefitId | String | No | "" | Benefit ID on the suggested card |
+| missedCardRecommendation.benefitTitle | String | No | "" | Name of the suggested benefit |
+| missedCardRecommendation.potentialCreditUSD | Number | No | 0 | Finite and nonnegative |
+| missedCardRecommendation.reason | String | No | "" | Explanation for suggesting the alternative |
 | status | String | No | "settled" | settled, pending |
 | _id | ObjectId | No | Generated ObjectId | — |
 | __v | Number | No | 0 on insert | — |
@@ -128,6 +135,7 @@ Indexes include MongoDB’s unique _id index, {"userId":1}.
 | urgency | String | No | "medium" | high, medium, low |
 | actionPrompt | String | No | "View Details" | — |
 | status | String | No | "active" | active, read, dismissed, redeemed |
+| statusUpdatedAt | Date | No | null | Timestamp set by the nudge status endpoint |
 | expiresAt | Date | No | Current time + 14 days | — |
 | createdAt | Date | No | Current time | — |
 | _id | ObjectId | No | Generated ObjectId | — |

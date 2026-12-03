@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { getUnderutilization, mapAnalytics } from './analyticsService.js'
+import { getIssuerInsights, getUnderutilization, mapAnalytics, mapIssuerInsights } from './analyticsService.js'
 
 const response = (analytics = {}) => ({
   success: true,
@@ -101,4 +101,40 @@ test('passes optional currency query parameter in getUnderutilization', async t 
   await getUnderutilization({ token: 'tok', currency: 'INR' })
   assert.equal(fetch.mock.calls[0].arguments[0], '/api/analytics/underutilization')
   assert.equal(fetch.mock.calls[1].arguments[0], '/api/analytics/underutilization?currency=INR')
+})
+
+test('preserves the authoritative portfolio return, including negative net value', () => {
+  const original = response()
+  Object.assign(original.analytics.summary, {
+    totalAnnualFees: 95, netPortfolioValue: -95, isNetPositiveROI: false,
+  })
+  const { summary } = mapAnalytics(original)
+  assert.equal(summary.totalAnnualFees, 95)
+  assert.equal(summary.netPortfolioValue, -95)
+  assert.equal(summary.isNetPositiveROI, false)
+  assert.equal(mapAnalytics(response()).summary.netPortfolioValue, undefined)
+})
+
+test('loads issuer insights in the reporting currency and sorts category gaps', async t => {
+  const payload = {
+    success: true,
+    insights: {
+      currency: 'INR',
+      cardRoiBreakdown: [{ userCardId: 'card-1', cardName: 'Example Card', annualFee: 1000,
+        claimed: 200, netValue: -800, breakevenProgressPct: 20, status: 'at_risk' }],
+      crossCardOptimization: { missedOpportunityCount: 1, missedOptimizationValue: 300 },
+      nudgeEngagement: { engagementRatePct: 50, redemptionRatePct: 25, recoveredValue: 200 },
+      categoryGaps: [{ category: 'travel', unclaimed: 20 }, { category: 'dining', unclaimed: 50 }],
+    },
+  }
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(payload))
+  const data = await getIssuerInsights({ token: 'tok', currency: 'INR' })
+  assert.equal(fetch.mock.calls[0].arguments[0], '/api/analytics/issuer-insights?currency=INR')
+  assert.equal(fetch.mock.calls[0].arguments[1].headers.Authorization, 'Bearer tok')
+  assert.equal(data.cardRoiBreakdown[0].netValue, -800)
+  assert.deepEqual(data.categoryGaps.map(row => row.category), ['dining', 'travel'])
+  await assert.rejects(getIssuerInsights({ token: 'tok', currency: 'USD' }), { kind: 'invalid-response' })
+
+  payload.insights.nudgeEngagement.redemptionRatePct = null
+  assert.throws(() => mapIssuerInsights(payload), { kind: 'invalid-response' })
 })

@@ -1,6 +1,7 @@
 import { ArrowRight, ChartNoAxesCombined, Check, CircleDollarSign, CreditCard, Gift } from 'lucide-react'
 import { EmptyState, PageHeading } from '../components/ui.jsx'
 import { BenefitBreakdown, BenefitPieChart, CategoryBarChart, MonthlyLineChart } from './BenefitCharts.jsx'
+import { IssuerInsights, PortfolioReturn } from './IssuerInsights.jsx'
 import { currencyFormatter, percent, usableCategories, usableMonths, utilization } from './metrics.js'
 
 const resetLabels = {
@@ -72,7 +73,7 @@ function BenefitInsights({ benefits, money, computedAt, showRecommendations }) {
   </section>
 }
 
-export function Dashboard({ data, status = 'ready', name, demo = false, error, onRetry, onSignIn, addCardLink, profileLink }) {
+export function Dashboard({ data, status = 'ready', name, demo = false, error, onRetry, onSignIn, addCardLink, profileLink, issuer, onIssuerRetry }) {
   const money = currencyFormatter(data?.currency)
   const summary = data?.summary
   const rate = summary?.overallUtilizationPercentage ?? utilization(summary)
@@ -114,6 +115,7 @@ export function Dashboard({ data, status = 'ready', name, demo = false, error, o
         <SummaryCard label="Unclaimed value" value={money(summary?.totalUnclaimedValue)} icon={CircleDollarSign} highlighted />
         <SummaryCard label="Utilization rate" value={percent(rate)} icon={ChartNoAxesCombined} />
       </section>
+      <PortfolioReturn summary={summary} money={money} />
       <section aria-label="Utilization over time" className="overview-charts">
         <MonthlyLineChart months={months} />
         <BenefitPieChart summary={summary} rate={rate} money={money} />
@@ -123,6 +125,7 @@ export function Dashboard({ data, status = 'ready', name, demo = false, error, o
         <CategoryBarChart categories={categories} money={money} />
         <BenefitBreakdown categories={categories} money={money} />
       </section>
+      {issuer && <IssuerInsights request={issuer} money={money} onRetry={onIssuerRetry} />}
     </> : status === 'empty' ? !showSetup && <EmptyState icon={CreditCard} title="No benefit data yet"
       action={addCardLink && <a className="button primary" href={addCardLink}>Go to my cards <ArrowRight size={16} aria-hidden="true" /></a>}>
       Your benefit activity will appear here when you add eligible cards to your portfolio.

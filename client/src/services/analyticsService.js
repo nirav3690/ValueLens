@@ -70,6 +70,9 @@ export function mapAnalytics(payload) {
     summary: {
       totalEntitledValue: total, totalClaimedValue: claimed, totalUnclaimedValue: unclaimed,
       overallUtilizationPercentage: rate,
+      totalAnnualFees: nonnegative(summary.totalAnnualFees) ? summary.totalAnnualFees : undefined,
+      netPortfolioValue: Number.isFinite(summary.netPortfolioValue) ? summary.netPortfolioValue : undefined,
+      isNetPositiveROI: typeof summary.isNetPositiveROI === 'boolean' ? summary.isNetPositiveROI : undefined,
     },
     computedAt: analytics.computedAt,
     topBenefits: Array.isArray(analytics.topUnclaimedBenefits)
@@ -84,7 +87,47 @@ export function mapAnalytics(payload) {
   }
 }
 
+function currencyQuery(currency) {
+  return currency ? '?currency=' + encodeURIComponent(currency) : ''
+}
+
 export async function getUnderutilization({ token, currency, signal }) {
-  const query = currency ? '?currency=' + encodeURIComponent(currency) : ''
-  return mapAnalytics(await getJson('/analytics/underutilization' + query, { token, signal }))
+  return mapAnalytics(await getJson('/analytics/underutilization' + currencyQuery(currency), { token, signal }))
+}
+
+const percentage = value => nonnegative(value) && value <= 100
+const count = value => Number.isInteger(value) && value >= 0
+const text = value => typeof value === 'string' && Boolean(value.trim())
+
+export function mapIssuerInsights(payload) {
+  const insights = payload?.insights
+  const optimization = insights?.crossCardOptimization
+  const engagement = insights?.nudgeEngagement
+  if (payload?.success !== true || !currencyCode(insights?.currency) ||
+      !Array.isArray(insights.cardRoiBreakdown) || !Array.isArray(insights.categoryGaps) ||
+      !count(optimization?.missedOpportunityCount) || !nonnegative(optimization?.missedOptimizationValue) ||
+      !percentage(engagement?.engagementRatePct) || !percentage(engagement?.redemptionRatePct) ||
+      !nonnegative(engagement?.recoveredValue)) {
+    throw new ApiError('invalid-response')
+  }
+
+  const validCards = insights.cardRoiBreakdown.every(row => text(row?.cardName) && text(row.userCardId) &&
+    nonnegative(row.annualFee) && nonnegative(row.claimed) && Number.isFinite(row.netValue) &&
+    percentage(row.breakevenProgressPct) && ['net_positive', 'at_risk'].includes(row.status))
+  const validGaps = insights.categoryGaps.every(row => text(row?.category) && nonnegative(row.unclaimed))
+  if (!validCards || !validGaps) throw new ApiError('invalid-response')
+
+  return {
+    currency: insights.currency,
+    cardRoiBreakdown: insights.cardRoiBreakdown,
+    crossCardOptimization: optimization,
+    nudgeEngagement: engagement,
+    categoryGaps: insights.categoryGaps.toSorted((a, b) => b.unclaimed - a.unclaimed),
+  }
+}
+
+export async function getIssuerInsights({ token, currency, signal }) {
+  const data = mapIssuerInsights(await getJson('/analytics/issuer-insights' + currencyQuery(currency), { token, signal }))
+  if (currency && data.currency !== currency) throw new ApiError('invalid-response')
+  return data
 }
