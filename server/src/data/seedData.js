@@ -49,7 +49,7 @@ const SEED_CARDS = [
       },
       {
         benefitId: 'csr_lounge_access',
-        title: 'Priority Pass Lounge Membership (Unlimited Passes)',
+        title: 'Priority Pass Lounge Membership',
         category: 'lounge_visit',
         dollarValueCap: 280, // 8 benchmark visits * $35
         unitType: 'passes',
@@ -80,7 +80,7 @@ const SEED_CARDS = [
           eligibleCategories: ['electronics', 'shopping'],
           minTransactionAmount: 50,
         },
-        description: 'Covers new purchases against damage or theft for up to 90 days from the date of purchase ($10,000 per claim / $50,000 per year).',
+        description: 'Track eligible purchases for up to 90 days from the date of purchase.',
         instructions: 'File claim with receipt and police report / proof of loss within 90 days.',
       },
     ],

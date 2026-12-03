@@ -1,5 +1,17 @@
 # ValueLens Backend & Analytics Engine
 
+## Catalog administration and benefit tracking
+
+With MongoDB configured, register an account and run `npm run admin:promote -- email@example.com` from `server/` as the database operator. Sign in with that account to open **Admin catalog**. Public registration always creates a regular user. Set a private `JWT_SECRET` of at least 32 characters to retain sessions across server instances and restarts. The server uses a process-local random key when a sufficiently long secret is absent.
+
+To try the administrator UI in the in-memory development server, set `NODE_ENV=development`, `VALUELENS_LOCAL_ADMIN_EMAIL`, and `VALUELENS_LOCAL_ADMIN_PASSWORD` (at least 12 characters) before starting the server. With this test account enabled, the server listens on loopback. The account exists in the in-memory store only.
+
+- `GET /api/admin/cards`, `POST /api/admin/cards`, `PUT /api/admin/cards/:id`, and `PATCH /api/admin/cards/:id/archive` require an administrator. Existing enrollments keep archived templates. Template edits apply to the current catalog used by existing enrollments.
+- `GET /api/benefits` returns enrolled cards and current UTC cycle balances. Monthly statement credits use one twelfth of their annual catalog allowance.
+- `POST /api/benefits/:cardId/:benefitId/visits` records one lounge visit for the signed-in card owner. Send a unique `requestId` for each visit and reuse it when retrying that visit.
+- `GET /api/rewards` returns the simulated catalog, current points balance, sources, and 20 recent claims. Demo points are based on current-cycle unused statement credits at 100 points per US dollar. Lounge and purchase protection benefits are excluded.
+- `POST /api/rewards/claims` uses a server-priced `offerId` and a client-generated `requestId`. Reusing an ID returns the original receipt. The demo wallet is separate from card balances, and all claims are local simulations.
+
 > **Module Owner:** Nirav (Backend & Analytics)  
 > **Tech Stack:** Node.js, Express.js, JWT, ExchangeRate-API, Mongoose (MongoDB)
 

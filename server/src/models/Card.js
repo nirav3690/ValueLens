@@ -98,6 +98,7 @@ const cardSchema = new mongoose.Schema({
       message: 'Benefit IDs must be unique within a card.',
     },
   },
+  archived: { type: Boolean, default: false },
   createdAt: {
     type: Date,
     default: Date.now,

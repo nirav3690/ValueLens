@@ -10,6 +10,7 @@ const {
   NINETY_DAYS_MS,
   getCumulativeCycleStartMs,
 } = require('../utils/cycleUtils');
+const { getLoungeUsage } = require('./benefitCycles');
 
 class AnalyticsEngine {
   /**
@@ -49,8 +50,9 @@ class AnalyticsEngine {
         }
       }
       for (const claim of claims) {
-        if (claim.userCardId?.toString() === ucId && claim.cycleStart) {
-          const t = new Date(claim.cycleStart).getTime();
+        if (claim.userCardId?.toString() === ucId) {
+          const firstVisit = claim.visits?.[0]?.recordedAt;
+          const t = new Date(firstVisit || claim.cycleStart).getTime();
           if (Number.isFinite(t)) timestamps.push(t);
         }
       }
@@ -95,12 +97,9 @@ class AnalyticsEngine {
           let claimed = 0;
 
           if (benefit.category === 'lounge_visit') {
-            const passValue = benefit.unitValueEquivalent || 35;
-            const totalPasses = benefit.totalUnits || 4;
-            const claimUpdatedMs = matchingClaim?.lastUpdated ? new Date(matchingClaim.lastUpdated).getTime() : monthStartMs;
-            const usedPasses = matchingClaim && claimUpdatedMs <= effectiveEndMs ? (matchingClaim.claimedUnits || 0) : 0;
-            entitled = totalPasses * passValue;
-            claimed = Math.min(usedPasses * passValue, entitled);
+            const { total, used, passValue } = getLoungeUsage(benefit, uc, claims, effectiveEnd);
+            entitled = total * passValue;
+            claimed = used * passValue;
           } else if (benefit.category === 'protection_coverage') {
             entitled = benefit.dollarValueCap || 1000;
             const windowStartMs = effectiveEndMs - NINETY_DAYS_MS;
@@ -168,6 +167,7 @@ class AnalyticsEngine {
    * @param {Object} options - Optional { monthsCount, referenceDate }
    */
   calculateUnderutilization(userCards = [], transactions = [], claims = [], targetCurrency = 'USD', exchangeRate = 1.0, options = {}) {
+    const snapshotDate = options.referenceDate ? new Date(options.referenceDate) : new Date();
     let totalAnnualFeesUSD = 0;
     let totalEntitledUSD = 0;
     let totalClaimedUSD = 0;
@@ -223,11 +223,8 @@ class AnalyticsEngine {
         let unclaimed = 0;
 
         if (benefit.category === 'lounge_visit') {
-          // Lounge Pass calculation: $35 benchmark per visit
-          const passValue = benefit.unitValueEquivalent || 35;
-          const totalPasses = benefit.totalUnits || 4;
-          const usedPasses = existingClaim ? (existingClaim.claimedUnits || 0) : 0;
-          const remainingPasses = Math.max(0, totalPasses - usedPasses);
+          const { total: totalPasses, used: usedPasses, remaining: remainingPasses, passValue } =
+            getLoungeUsage(benefit, uc, claims, snapshotDate);
 
           entitled = totalPasses * passValue;
           claimed = usedPasses * passValue;

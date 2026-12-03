@@ -7,6 +7,7 @@ const http = require('http');
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const assert = require('node:assert/strict');
 
 dotenv.config();
 
@@ -32,6 +33,9 @@ app.use('/api/cards', require('../src/routes/cardRoutes'));
 app.use('/api/transactions', require('../src/routes/transactionRoutes'));
 app.use('/api/analytics', require('../src/routes/analyticsRoutes'));
 app.use('/api/nudges', require('../src/routes/nudgeRoutes'));
+app.use('/api/admin', require('../src/routes/adminRoutes'));
+app.use('/api/benefits', require('../src/routes/benefitRoutes'));
+app.use('/api/rewards', require('../src/routes/rewardRoutes'));
 app.get('/api/health', (req, res) => res.json({ status: 'ok', testedBy: 'Nirav' }));
 app.use(errorHandler);
 
@@ -300,9 +304,81 @@ const runApiTests = async () => {
       months: demoAnalytics.data.analytics.monthlyUtilization.length,
     });
 
-    console.log('\n======================================================');
-    console.log('🏆 ALL 15+ REST API FLOWS & ANALYTICS ENGINES PASSED!');
-    console.log('👤 Backend & Analytics Module by Nirav is Production-Grade!');
+    // 16. Admin catalog lifecycle and user-scoped lounge visits
+    const admin = await axios.post(`${baseUrl}/auth/register`, {
+      name: 'Catalog Test', email: 'catalog@example.test', password: 'Catalog-test-password', role: 'admin',
+    });
+    const adminHeaders = { headers: { Authorization: 'Bearer ' + admin.data.token } };
+    assert.equal(admin.data.user.role, 'user');
+    await assert.rejects(axios.get(`${baseUrl}/admin/cards`, adminHeaders), { status: 403 });
+    await assert.rejects(axios.get(`${baseUrl}/admin/cards`), { status: 401 });
+    inMemoryStore.updateUser(admin.data.user.id, { role: 'admin' });
+
+    const template = {
+      name: 'Catalog Test Card', issuer: 'Catalog Bank', annualFee: 85,
+      benefits: [{ benefitId: 'test-lounge', title: 'Test Lounge', category: 'lounge_visit',
+        dollarValueCap: 60, totalUnits: 2, unitValueEquivalent: 30, resetPeriod: 'calendar_year' }],
+    };
+    const catalogCard = (await axios.post(`${baseUrl}/admin/cards`, template, adminHeaders)).data.data;
+    const updateCard = (await axios.put(`${baseUrl}/admin/cards/${catalogCard._id}`, { ...template, annualFee: 90 }, adminHeaders)).data.data;
+    assert.equal(updateCard.annualFee, 90);
+    const enrollment = (await axios.post(`${baseUrl}/cards/my-cards`, { cardId: catalogCard._id }, authHeaders)).data.data;
+    const visitUrl = `${baseUrl}/benefits/${enrollment._id}/test-lounge/visits`;
+    await assert.rejects(axios.post(visitUrl, { requestId: 'unowned' }, adminHeaders), { status: 404 });
+    await axios.patch(`${baseUrl}/admin/cards/${catalogCard._id}/archive`, { archived: true }, adminHeaders);
+    const publicCatalog = (await axios.get(`${baseUrl}/cards`)).data.data;
+    assert(!publicCatalog.some(card => card._id === catalogCard._id));
+    await assert.rejects(axios.post(`${baseUrl}/cards/my-cards`, { cardId: catalogCard._id }, authHeaders), { status: 404 });
+    const first = (await axios.post(visitUrl, { requestId: 'visit-one' }, authHeaders)).data;
+    const retry = (await axios.post(visitUrl, { requestId: 'visit-one' }, authHeaders)).data;
+    assert.equal(first.remaining, 1);
+    assert.deepEqual(retry, first);
+    const twoAttempts = await Promise.allSettled(['visit-two', 'visit-three'].map(requestId =>
+      axios.post(visitUrl, { requestId }, authHeaders)));
+    assert.equal(twoAttempts.filter(attempt => attempt.status === 'fulfilled').length, 1);
+    assert.equal(twoAttempts.find(attempt => attempt.status === 'rejected').reason.status, 409);
+    const benefitCards = (await axios.get(`${baseUrl}/benefits`, authHeaders)).data.data;
+    assert.equal(benefitCards.find(card => card.id === enrollment._id).benefits[0].remaining, 0);
+    const afterVisits = (await axios.get(`${baseUrl}/analytics/underutilization`, authHeaders)).data.analytics;
+    assert.equal(afterVisits.categoryBreakdown.lounges.usedPasses, 4);
+    const loungeStatus = (await axios.get(`${baseUrl}/analytics/lounges`, authHeaders)).data.summary;
+    assert.equal(loungeStatus.usedPasses, 4);
+    await axios.patch(`${baseUrl}/admin/cards/${catalogCard._id}/archive`, { archived: false }, adminHeaders);
+    assert((await axios.get(`${baseUrl}/cards`)).data.data.some(card => card._id === catalogCard._id));
+    console.log('✓ 16. Admin catalog, archived enrollment, visit ownership, retries, and lounge limits verified.');
+
+    // 17. Simulated claims isolate user balances, including retries and competing requests
+    await assert.rejects(axios.get(`${baseUrl}/rewards`), { status: 401 });
+    const rewardMember = (await axios.post(`${baseUrl}/auth/register`, {
+      name: 'Rewards Test', email: 'rewards@example.test', password: 'Rewards-test-password',
+    })).data;
+    const rewardsHeaders = { headers: { Authorization: 'Bearer ' + rewardMember.token } };
+    const claimReward = (offerId, requestId) => axios.post(`${baseUrl}/rewards/claims`, { offerId, requestId }, rewardsHeaders);
+    await assert.rejects(claimReward('cashback', 'empty-wallet'), { status: 409 });
+    await axios.post(`${baseUrl}/cards/my-cards`, { cardId: firstCard._id }, rewardsHeaders);
+    const rewardsBefore = (await axios.get(`${baseUrl}/rewards`, rewardsHeaders)).data;
+    assert.equal(rewardsBefore.pointsBalance, 31000, 'Only current unused statement credits are converted');
+    assert(rewardsBefore.offers.some(offer => offer.id === 'train'));
+    await assert.rejects(claimReward('unknown', 'invalid-offer'), { status: 400 });
+    const cashback = (await claimReward('cashback', 'cashback-one')).data;
+    assert.equal(cashback.receipt.value, 10);
+    assert.equal(cashback.pointsBalance, 30000);
+    const duplicateCashback = (await claimReward('cashback', 'cashback-one')).data;
+    assert.equal(duplicateCashback.receipt.id, cashback.receipt.id);
+    assert.equal(duplicateCashback.pointsBalance, 30000);
+    await assert.rejects(claimReward('dining', 'cashback-one'), { status: 409 });
+    const concurrentFlights = await Promise.allSettled(Array.from({ length: 13 }, (_, index) => claimReward('flight', 'flight-' + index)));
+    assert.equal(concurrentFlights.filter(result => result.status === 'fulfilled').length, 12);
+    assert.equal(concurrentFlights.find(result => result.status === 'rejected').reason.status, 409);
+    const rewardsAfter = (await axios.get(`${baseUrl}/rewards`, rewardsHeaders)).data;
+    assert.equal(rewardsAfter.pointsBalance, 0);
+    assert.equal(rewardsAfter.pointsFromCredits, rewardsBefore.pointsFromCredits, 'Claims leave underlying card benefits intact');
+    assert.equal(rewardsAfter.history.length, 13);
+    const otherWallet = (await axios.get(`${baseUrl}/rewards`, authHeaders)).data;
+    assert.equal(otherWallet.history.length, 0);
+    console.log('✓ 17. Simulated rewards, pricing, retries, point limits, history, and account isolation verified.');
+
+    console.log('All REST API checks passed.');
     console.log('======================================================\n');
   } catch (err) {
     console.error('✗ API Test failed:', err.response?.data || err.message);

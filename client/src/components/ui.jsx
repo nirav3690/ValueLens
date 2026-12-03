@@ -1,12 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Aperture, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { errorMessage, listData } from '../services/api.js'
 
 export function Brand() {
-  return <span className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
-    <span className="grid size-9 place-items-center rounded-xl bg-brand text-white"><Aperture size={21} aria-hidden="true" /></span>
-    ValueLens
-  </span>
+  return <span className="brand-lockup"><img src={import.meta.env.BASE_URL + 'valuelens-logo.png'} alt="ValueLens" /></span>
 }
 
 export function PageHeading({ title, children, action }) {
@@ -37,7 +34,7 @@ export function RequestState({ error, retry, loading, fallback }) {
   </div>
 }
 
-export function Modal({ title, onClose, busy, children }) {
+export function Modal({ title, onClose, busy, children, wide = false }) {
   const dialogRef = useRef(null)
   useLayoutEffect(() => {
     const dialog = dialogRef.current
@@ -45,7 +42,7 @@ export function Modal({ title, onClose, busy, children }) {
     return () => dialog.close()
   }, [])
 
-  return <dialog ref={dialogRef} aria-labelledby="modal-title" className="dialog" onCancel={event => {
+  return <dialog ref={dialogRef} aria-labelledby="modal-title" className={wide ? 'dialog dialog-wide' : 'dialog'} onCancel={event => {
     event.preventDefault()
     if (!busy) onClose()
   }}>
@@ -60,19 +57,23 @@ export function Modal({ title, onClose, busy, children }) {
 }
 
 export function useList(api, path) {
+  return useResource(api, path, listData)
+}
+
+export function useResource(api, path, select) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
-    api(path, { signal: controller.signal }).then(listData).then(rows => {
+    api(path, { signal: controller.signal }).then(select).then(rows => {
       if (!controller.signal.aborted) setData(rows)
     }).catch(error => {
       if (!controller.signal.aborted) setError(error)
     })
     return () => controller.abort()
-  }, [api, path, attempt])
+  }, [api, path, select, attempt])
 
   function retry() {
     setError(null)

@@ -64,6 +64,9 @@ export function mapAnalytics(payload) {
 
   return {
     currency: analytics.currency,
+    setup: analytics.setup,
+    cardValues: cards.filter(card => card.userCardId &&
+      [card.annualFee, card.claimed, card.netValue].every(Number.isFinite)),
     summary: {
       totalEntitledValue: total, totalClaimedValue: claimed, totalUnclaimedValue: unclaimed,
       overallUtilizationPercentage: rate,

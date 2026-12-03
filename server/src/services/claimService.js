@@ -1,7 +1,9 @@
+const { randomUUID } = require('node:crypto');
 const BenefitClaim = require('../models/BenefitClaim');
 const inMemoryStore = require('../models/inMemoryStore');
 const { getDbStatus } = require('../config/db');
 const { getActiveCycleWindow } = require('../utils/cycleUtils');
+const { loungeAllowance, getLoungeUsage } = require('./benefitCycles');
 
 /**
  * Computes rolling claimed dollar balances per card and benefitId for the active cycle.
@@ -38,7 +40,7 @@ function buildClaimBalanceLookup(userCards = [], transactions = [], claims = [],
         .reduce((acc, t) => acc + Math.max(0, t.benefitCreditApplied || 0), 0);
 
       if (benefit.category === 'lounge_visit') {
-        benefitMap[benefit.benefitId] = matchingClaim?.claimedUnits || 0;
+        benefitMap[benefit.benefitId] = getLoungeUsage(benefit, uc, claims, new Date(referenceDate)).used;
       } else {
         benefitMap[benefit.benefitId] = Math.max(matchingClaim?.claimedValue || 0, txSum);
       }
@@ -130,7 +132,44 @@ async function upsertBenefitClaim({
   });
 }
 
+async function recordMongoVisit(scope, cycleEnd, total, passValue, visit) {
+  await BenefitClaim.init();
+  try {
+    await BenefitClaim.updateOne(scope, { $setOnInsert: { ...scope, cycleEnd, claimedUnits: 0 } }, { upsert: true });
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+  }
+  const updated = await BenefitClaim.findOneAndUpdate({
+    ...scope, claimedUnits: { $lte: total - visit.units }, 'visits.requestId': { $ne: visit.requestId },
+  }, { $inc: { claimedUnits: visit.units, claimedValue: visit.units * passValue }, $push: { visits: visit }, $set: { lastUpdated: visit.recordedAt } }, { new: true });
+  if (updated) return updated;
+  return BenefitClaim.findOne({ ...scope, 'visits.requestId': visit.requestId });
+}
+
+function recordMemoryVisit(scope, cycleEnd, total, passValue, visit) {
+  const existing = inMemoryStore.findClaim(scope.userId, scope.userCardId, scope.benefitId, scope.cycleStart);
+  const visits = existing?.visits || [];
+  if (visits.some(row => row.requestId === visit.requestId)) return existing;
+  const used = existing?.claimedUnits || 0;
+  if (used + visit.units > total) return null;
+  return inMemoryStore.upsertClaim({ ...scope, cycleEnd, claimedUnits: used + visit.units,
+    claimedValue: (existing?.claimedValue || 0) + visit.units * passValue, visits: [...visits, visit] });
+}
+
+async function recordLoungeVisit({ userId, userCard, benefit, units, requestId = randomUUID() }) {
+  const recordedAt = new Date();
+  const { cycleStart, cycleEnd } = getActiveCycleWindow(benefit.resetPeriod, userCard.enrolledDate, recordedAt);
+  const { total, passValue } = loungeAllowance(benefit);
+  if (!Number.isSafeInteger(units) || units < 1 || units > total) return null;
+  const scope = { userId, userCardId: userCard._id, benefitId: benefit.benefitId, cycleStart };
+  const visit = { requestId, recordedAt, units };
+  return getDbStatus().isConnected
+    ? recordMongoVisit(scope, cycleEnd, total, passValue, visit)
+    : recordMemoryVisit(scope, cycleEnd, total, passValue, visit);
+}
+
 module.exports = {
+  recordLoungeVisit,
   buildClaimBalanceLookup,
   upsertBenefitClaim,
 };

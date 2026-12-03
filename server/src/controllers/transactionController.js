@@ -200,8 +200,12 @@ const getUserTransactions = async (req, res, next) => {
         .populate({ path: 'userCardId', populate: { path: 'cardId' } })
         .sort({ date: -1 });
     } else {
-      transactions = [...inMemoryStore.getUserTransactions(req.user._id)]
-        .sort((a, b) => new Date(b.date) - new Date(a.date));
+      transactions = inMemoryStore.getUserTransactions(req.user._id).map(transaction => {
+        const enrolled = inMemoryStore.findUserCardById(transaction.userCardId);
+        const card = enrolled && inMemoryStore.findCardById(enrolled.cardId);
+        const benefit = card?.benefits?.find(row => row.benefitId === transaction.mappedBenefitId);
+        return { ...transaction, mappedBenefitUnit: benefit?.unitType };
+      }).sort((a, b) => new Date(b.date) - new Date(a.date));
     }
 
     res.status(200).json({

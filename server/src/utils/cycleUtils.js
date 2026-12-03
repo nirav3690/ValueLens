@@ -9,6 +9,11 @@ const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
 /**
  * Computes [cycleStart, cycleEnd] Date objects (UTC) for a benefit at a reference date.
  */
+function anniversaryDate(year, month, day) {
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return Date.UTC(year, month, Math.min(day, lastDay));
+}
+
 function getActiveCycleWindow(resetPeriod = 'calendar_year', enrolledDate = null, referenceDate = new Date()) {
   const ref = new Date(referenceDate);
   const year = ref.getUTCFullYear();
@@ -33,12 +38,12 @@ function getActiveCycleWindow(resetPeriod = 'calendar_year', enrolledDate = null
       const annivMonth = enrolled.getUTCMonth();
       const annivDay = enrolled.getUTCDate();
       let startYear = year;
-      let start = new Date(Date.UTC(startYear, annivMonth, annivDay, 0, 0, 0, 0));
+      let start = new Date(anniversaryDate(startYear, annivMonth, annivDay));
       if (start.getTime() > ref.getTime()) {
         startYear -= 1;
-        start = new Date(Date.UTC(startYear, annivMonth, annivDay, 0, 0, 0, 0));
+        start = new Date(anniversaryDate(startYear, annivMonth, annivDay));
       }
-      const end = new Date(Date.UTC(startYear + 1, annivMonth, annivDay, 0, 0, 0, 0) - 1);
+      const end = new Date(anniversaryDate(startYear + 1, annivMonth, annivDay) - 1);
       return { cycleStart: start, cycleEnd: end };
     }
   }
@@ -63,9 +68,9 @@ function getCumulativeCycleStartMs(resetPeriod, enrolledDate, year, monthIndex, 
     if (Number.isFinite(enrolled.getTime()) && enrolled.getTime() <= effectiveEnd.getTime()) {
       const annivMonth = enrolled.getUTCMonth();
       const annivDay = enrolled.getUTCDate();
-      let candidate = Date.UTC(year, annivMonth, annivDay, 0, 0, 0, 0);
+      let candidate = anniversaryDate(year, annivMonth, annivDay);
       if (candidate > effectiveEnd.getTime()) {
-        candidate = Date.UTC(year - 1, annivMonth, annivDay, 0, 0, 0, 0);
+        candidate = anniversaryDate(year - 1, annivMonth, annivDay);
       }
       return candidate;
     }

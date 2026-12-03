@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Plus, ReceiptText, Search, ShieldCheck } from 'lucide-react'
+import { Plus, ReceiptText, Search, ShieldCheck, Upload } from 'lucide-react'
 import { EmptyState, Modal, PageHeading, RequestState, useList } from '../components/ui.jsx'
 import { currencyFormatter } from '../dashboard/metrics.js'
 import { ApiError, errorMessage, requestJson } from '../services/api.js'
+import { categories, currencies } from '../services/statementCsv.js'
+import { ImportStatement } from './ImportStatement.jsx'
 
 const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
-const currencies = ['USD', 'INR', 'EUR', 'GBP', 'CAD', 'AUD', 'SGD']
-const categories = ['general', 'dining', 'travel', 'groceries', 'entertainment', 'electronics', 'utilities', 'shopping']
 const transactionPrecision = { omitTrailingZeros: false }
 const usd = currencyFormatter('USD', transactionPrecision)
 const ninetyDays = 90 * 24 * 60 * 60 * 1000
@@ -20,6 +20,7 @@ export function Transactions({ api, defaultCurrency = 'USD' }) {
   const transactions = useList(api, '/transactions')
   const catalog = useList(requestJson, '/cards')
   const [adding, setAdding] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState('')
   const matching = transactions.data?.filter(tx => [tx.merchant, tx.category].some(
@@ -35,14 +36,20 @@ export function Transactions({ api, defaultCurrency = 'USD' }) {
   }
 
   return <div className="space-y-5">
-    <PageHeading title="Transactions" action={<button type="button" className="button primary" disabled={!transactions.data}
-      onClick={() => setAdding(true)}><Plus size={18} aria-hidden="true" /> Add transaction</button>}>
+    <PageHeading title="Transactions" action={<div className="flex flex-wrap gap-2">
+      <button type="button" className="button" disabled={!transactions.data} onClick={() => setAdding(true)}>
+        <Plus size={18} aria-hidden="true" /> Add transaction
+      </button>
+      <button type="button" className="button primary" disabled={!transactions.data} onClick={() => setImporting(true)}>
+        <Upload size={18} aria-hidden="true" /> Import CSV
+      </button>
+    </div>}>
       Review purchases, statement credits, and purchase protection.
     </PageHeading>
     <RequestState {...transactions} fallback="Your transaction history couldn’t be loaded." />
     {notice && <p className="text-sm text-brand" role="status">{notice}</p>}
     {transactions.data?.length === 0 && <EmptyState icon={ReceiptText} title="No transactions yet">
-      Add a purchase to see whether it qualifies for a benefit on one of your cards.
+      Import a statement or add a purchase to see which benefits it qualifies for.
     </EmptyState>}
     {!!transactions.data?.length && <section className="surface overflow-hidden" aria-label="Transaction history">
       <div className="transaction-toolbar">
@@ -65,6 +72,15 @@ export function Transactions({ api, defaultCurrency = 'USD' }) {
         setQuery('')
         setNotice('Transaction added.')
       }} />}
+    {importing && <ImportStatement api={api} defaultCurrency={defaultCurrency} transactions={transactions.data}
+      onClose={() => setImporting(false)} onSync={transactions.setData} onImported={(rows, duplicates, invalid) => {
+        transactions.setData(current => [...rows, ...current])
+        setImporting(false)
+        setQuery('')
+        const skipped = duplicates + invalid
+        setNotice(`Imported ${rows.length} transaction${rows.length === 1 ? '' : 's'}.` +
+          (skipped ? ` Skipped ${skipped} duplicate or invalid row${skipped === 1 ? '' : 's'}.` : ''))
+      }} />}
   </div>
 }
 
@@ -72,7 +88,7 @@ function TransactionRow({ tx, catalogUnit }) {
   const date = formatDate(tx.date)
   const category = tx.category?.replace(/_/g, ' ')
   const transactionBenefit = tx.userCardId?.cardId?.benefits?.find(benefit => benefit.benefitId === tx.mappedBenefitId)
-  const unit = transactionBenefit?.unitType || catalogUnit
+  const unit = transactionBenefit?.unitType || tx.mappedBenefitUnit || catalogUnit
   const hasMatch = tx.benefitCreditApplied > 0
   const expiry = Math.min(Date.parse(tx.date) + ninetyDays, Date.parse(tx.protectionExpiryDate) || Infinity)
   const expired = expiry < Date.now()

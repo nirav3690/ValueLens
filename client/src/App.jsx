@@ -1,8 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { Bell, CreditCard, LayoutDashboard, LogOut, ReceiptText, User } from 'lucide-react'
+import { Bell, CreditCard, Gift, LayoutDashboard, LogOut, ReceiptText, ShieldCheck, Ticket, User } from 'lucide-react'
 import { Auth } from './Auth.jsx'
 import { Brand, RequestState } from './components/ui.jsx'
 import { Cards } from './pages/Cards.jsx'
+import { Benefits } from './pages/Benefits.jsx'
+import { Claims } from './pages/Claims.jsx'
+import { AdminCatalog } from './pages/AdminCatalog.jsx'
 import { Profile } from './pages/Profile.jsx'
 import { Recommendations } from './pages/Recommendations.jsx'
 import { Transactions } from './pages/Transactions.jsx'
@@ -16,9 +19,12 @@ const AnalyticsDashboard = lazy(async () => {
 const pages = [
   ['overview', 'Overview', LayoutDashboard],
   ['cards', 'My cards', CreditCard],
+  ['benefits', 'Benefits', Gift],
+  ['claims', 'Claims', Ticket],
   ['transactions', 'Transactions', ReceiptText],
   ['recommendations', 'Recommendations', Bell],
   ['profile', 'Profile', User],
+  ['admin', 'Admin catalog', ShieldCheck],
 ]
 
 function storedToken() {
@@ -105,6 +111,8 @@ function Workspace({ token, user, api, onExpire, onSignOut, onUserUpdated }) {
   const [page, setPage] = useState(currentPage)
   const name = user.name.trim()
   const initials = name.split(/\s+/).slice(0, 2).map(word => word.charAt(0).toUpperCase()).join('') || 'U'
+  const admin = user.role === 'admin'
+  const activePage = page === 'admin' && !admin ? 'overview' : page
   useEffect(() => {
     const sync = () => {
       setPage(currentPage())
@@ -122,14 +130,14 @@ function Workspace({ token, user, api, onExpire, onSignOut, onUserUpdated }) {
     <aside className="sidebar">
       <a href="#overview" className="sidebar-brand w-fit rounded-lg"><Brand /></a>
       <nav aria-label="Main navigation" className="workspace-nav">
-        {pages.map(([id, label, Icon]) => <a key={id} href={'#' + id} aria-current={page === id ? 'page' : undefined}>
+        {pages.filter(([id]) => id !== 'admin' || admin).map(([id, label, Icon]) => <a key={id} href={'#' + id} aria-current={activePage === id ? 'page' : undefined}>
           <Icon size={18} strokeWidth={1.8} aria-hidden="true" />{label}
         </a>)}
       </nav>
     </aside>
     <div className="min-w-0">
       <header className="topbar">
-        <span className="text-sm font-medium text-muted">{pages.find(([id]) => id === page)[1]}</span>
+        <span className="text-sm font-medium text-muted">{pages.find(([id]) => id === activePage)[1]}</span>
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <a href="#profile" className="flex min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 hover:bg-canvas" title="Profile and currency settings">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-tint text-xs font-semibold text-brand" aria-hidden="true">{initials}</span>
@@ -141,7 +149,7 @@ function Workspace({ token, user, api, onExpire, onSignOut, onUserUpdated }) {
         </div>
       </header>
       <main id="workspace-content" className="page-content" tabIndex={-1}>
-        {page === 'overview' && <Suspense fallback={<RequestState loading />}>
+        {activePage === 'overview' && <Suspense fallback={<RequestState loading />}>
           <AnalyticsDashboard
             token={token}
             currency={user.preferredCurrency}
@@ -150,10 +158,13 @@ function Workspace({ token, user, api, onExpire, onSignOut, onUserUpdated }) {
             profileLink="#profile"
           />
         </Suspense>}
-        {page === 'cards' && <Cards api={api} />}
-        {page === 'transactions' && <Transactions api={api} defaultCurrency={user.preferredCurrency} />}
-        {page === 'recommendations' && <Recommendations api={api} />}
-        {page === 'profile' && <Profile user={user} api={api} onUserUpdated={onUserUpdated} />}
+        {activePage === 'cards' && <Cards api={api} />}
+        {activePage === 'benefits' && <Benefits api={api} />}
+        {activePage === 'claims' && <Claims api={api} />}
+        {activePage === 'transactions' && <Transactions api={api} defaultCurrency={user.preferredCurrency} />}
+        {activePage === 'recommendations' && <Recommendations api={api} />}
+        {activePage === 'profile' && <Profile user={user} api={api} onUserUpdated={onUserUpdated} />}
+        {activePage === 'admin' && <AdminCatalog api={api} />}
       </main>
     </div>
   </div>

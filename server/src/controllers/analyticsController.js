@@ -8,6 +8,7 @@ const currencyService = require('../services/currencyService');
 const claimService = require('../services/claimService');
 const { getDbStatus } = require('../config/db');
 const { NINETY_DAYS_MS } = require('../utils/cycleUtils');
+const { getLoungeUsage } = require('../services/benefitCycles');
 
 async function loadUserPortfolioData(userId, includeNudges = false) {
   const { isConnected } = getDbStatus();
@@ -54,6 +55,11 @@ const getUnderutilization = async (req, res, next) => {
       rate,
       { monthsCount }
     );
+    const activeCardIds = new Set(userCards.map(card => String(card._id)));
+    analytics.setup = {
+      hasCard: activeCardIds.size > 0,
+      hasTransactions: transactions.some(transaction => activeCardIds.has(String(transaction.userCardId))),
+    };
 
     res.status(200).json({
       success: true,
@@ -133,6 +139,7 @@ const getIssuerInsights = async (req, res, next) => {
 const getLoungeStatus = async (req, res, next) => {
   try {
     const { userCards, claims } = await loadUserPortfolioData(req.user._id);
+    const now = new Date();
 
     const loungeCards = [];
     let totalEntitled = 0;
@@ -140,32 +147,20 @@ const getLoungeStatus = async (req, res, next) => {
     let unclaimedDollarValue = 0;
 
     for (const uc of userCards) {
-      const loungeBenefit = uc.cardId?.benefits?.find(b => b.category === 'lounge_visit');
-      if (!loungeBenefit) continue;
-
-      const passes = loungeBenefit.totalUnits || 4;
-      const passValue = loungeBenefit.unitValueEquivalent || 35;
-      const claim = claims.find(
-        c => String(c.userCardId) === String(uc._id) && c.benefitId === loungeBenefit.benefitId
-      );
-      const used = Math.min(passes, claim ? (claim.claimedUnits || 0) : 0);
-      const remaining = Math.max(0, passes - used);
-
-      totalEntitled += passes;
-      totalUsed += used;
-      unclaimedDollarValue += remaining * passValue;
-
-      loungeCards.push({
-        userCardId: uc._id,
-        benefitId: loungeBenefit.benefitId,
-        cardName: uc.cardId.name,
-        lastFour: uc.lastFour,
-        program: loungeBenefit.title,
-        entitledPasses: passes,
-        usedPasses: used,
-        remainingPasses: remaining,
-        passDollarValue: passValue,
-      });
+      const loungeBenefits = uc.cardId?.benefits?.filter(b => b.category === 'lounge_visit') || [];
+      for (const loungeBenefit of loungeBenefits) {
+        const { total, used, remaining, passValue } = getLoungeUsage(loungeBenefit, uc, claims, now);
+        totalEntitled += total;
+        totalUsed += used;
+        unclaimedDollarValue += remaining * passValue;
+        loungeCards.push({
+          cardName: uc.cardId.name,
+          program: 'Priority Pass Select / LoungeKey',
+          entitledPasses: total,
+          remainingPasses: remaining,
+          passDollarValue: passValue,
+        });
+      }
     }
 
     res.status(200).json({
@@ -174,7 +169,7 @@ const getLoungeStatus = async (req, res, next) => {
         totalEntitledPasses: totalEntitled,
         usedPasses: totalUsed,
         availablePasses: totalEntitled - totalUsed,
-        unclaimedDollarValue,
+        unclaimedDollarValue: Math.round(unclaimedDollarValue * 100) / 100,
       },
       cards: loungeCards,
     });
@@ -189,9 +184,9 @@ const getLoungeStatus = async (req, res, next) => {
 const useLoungePass = async (req, res, next) => {
   try {
     const { userCardId, benefitId, visits = 1 } = req.body;
-    const visitCount = Number.parseInt(visits, 10);
+    const visitCount = Number(visits);
 
-    if (!userCardId || !Number.isFinite(visitCount) || visitCount <= 0) {
+    if (!userCardId || !Number.isSafeInteger(visitCount) || visitCount <= 0) {
       return res.status(400).json({
         success: false,
         message: 'Please provide userCardId and a positive integer number of visits.',
@@ -212,34 +207,22 @@ const useLoungePass = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'No lounge benefit found on this card.' });
     }
 
-    const existingClaim = claims.find(
-      c => String(c.userCardId) === String(userCard._id) && c.benefitId === loungeBenefit.benefitId
-    );
-    const totalPasses = loungeBenefit.totalUnits || 4;
-    const usedSoFar = existingClaim ? (existingClaim.claimedUnits || 0) : 0;
-    const remaining = Math.max(0, totalPasses - usedSoFar);
-
-    if (visitCount > remaining) {
+    const { total, remaining } = getLoungeUsage(loungeBenefit, userCard, claims, new Date());
+    const claim = await claimService.recordLoungeVisit({
+      userId: req.user._id, userCard, benefit: loungeBenefit, units: visitCount,
+    });
+    if (!claim) {
       return res.status(400).json({
         success: false,
         message: `Only ${remaining} lounge pass(es) remaining on ${userCard.cardId.name}.`,
       });
     }
 
-    const passValue = loungeBenefit.unitValueEquivalent || 35;
-    const claim = await claimService.upsertBenefitClaim({
-      userId: req.user._id,
-      userCard,
-      benefit: loungeBenefit,
-      addedValue: visitCount * passValue,
-      addedUnits: visitCount,
-    });
-
     res.status(200).json({
       success: true,
       message: `Logged ${visitCount} lounge visit(s) on ${userCard.cardId.name}.`,
       claim,
-      remainingPasses: remaining - visitCount,
+      remainingPasses: total - claim.claimedUnits,
     });
   } catch (err) {
     next(err);
@@ -337,13 +320,14 @@ const recordBenefitClaim = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Card or benefit not found in portfolio.' });
     }
 
-    const claim = await claimService.upsertBenefitClaim({
-      userId: req.user._id,
-      userCard,
-      benefit,
-      addedValue: numericAmount,
-      addedUnits: numericUnits,
-    });
+    const claim = benefit.category === 'lounge_visit'
+      ? await claimService.recordLoungeVisit({ userId: req.user._id, userCard, benefit, units: numericUnits })
+      : await claimService.upsertBenefitClaim({
+        userId: req.user._id, userCard, benefit, addedValue: numericAmount, addedUnits: numericUnits,
+      });
+    if (!claim) {
+      return res.status(400).json({ success: false, message: 'Enter a positive whole number of lounge visits within the remaining allowance.' });
+    }
 
     res.status(200).json({
       success: true,
@@ -356,6 +340,7 @@ const recordBenefitClaim = async (req, res, next) => {
 };
 
 module.exports = {
+  loadUserPortfolioData,
   getUnderutilization,
   getMonthlyHistory,
   getIssuerInsights,
