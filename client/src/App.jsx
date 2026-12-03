@@ -9,6 +9,8 @@ import { Claims } from './pages/Claims.jsx'
 import { AdminCatalog } from './pages/AdminCatalog.jsx'
 import { AdminOverview } from './pages/AdminOverview.jsx'
 import { AdminUsers } from './pages/AdminUsers.jsx'
+import { AdminActivity } from './pages/AdminActivity.jsx'
+import { AdminOffers } from './pages/AdminOffers.jsx'
 import { Profile } from './pages/Profile.jsx'
 import { Recommendations } from './pages/Recommendations.jsx'
 import { Transactions } from './pages/Transactions.jsx'
@@ -29,6 +31,9 @@ const pages = [
   ['profile', 'Profile', User],
   ['admin', 'Admin overview', ShieldCheck],
   ['admin-users', 'Users', Users],
+  ['admin-transactions', 'Transactions', ReceiptText],
+  ['admin-claims', 'Claims management', Ticket],
+  ['admin-offers', 'Claim offers', Gift],
   ['admin-catalog', 'Admin catalog', Library],
 ]
 
@@ -127,7 +132,13 @@ function Workspace({ token, user, api, onExpire, onSignOut, onUserUpdated }) {
   const name = user.name.trim()
   const initials = name.split(/\s+/).slice(0, 2).map(word => word.charAt(0).toUpperCase()).join('') || 'U'
   const admin = user.role === 'admin'
-  const activePage = page.startsWith('admin') && !admin ? 'overview' : page
+  let activePage = page
+  if (admin && !page.startsWith('admin') && page !== 'profile') {
+    activePage = { transactions: 'admin-transactions', claims: 'admin-claims' }[page] || 'admin'
+  }
+  if (!admin && page.startsWith('admin')) activePage = 'overview'
+  const navigation = admin ? [...pages.filter(([id]) => id.startsWith('admin')), ['profile', 'Account settings', User]]
+    : pages.filter(([id]) => !id.startsWith('admin'))
   useEffect(() => {
     const sync = () => {
       setPage(currentPage())
@@ -143,16 +154,17 @@ function Workspace({ token, user, api, onExpire, onSignOut, onUserUpdated }) {
       document.getElementById('workspace-content').focus()
     }}>Skip to content</a>
     <aside className="sidebar">
-      <a href="#overview" className="sidebar-brand w-fit rounded-lg"><Brand /></a>
+      <a href={admin ? '#admin' : '#overview'} className="sidebar-brand w-fit rounded-lg"><Brand /></a>
+      {admin && <p className="mx-3 mb-4 text-xs font-semibold uppercase tracking-wider text-muted">Administration</p>}
       <nav aria-label="Main navigation" className="workspace-nav">
-        {pages.filter(([id]) => !id.startsWith('admin') || admin).map(([id, label, Icon]) => <a key={id} href={'#' + id} aria-current={activePage === id ? 'page' : undefined}>
+        {navigation.map(([id, label, Icon]) => <a key={id} href={'#' + id} aria-current={activePage === id ? 'page' : undefined}>
           <Icon size={18} strokeWidth={1.8} aria-hidden="true" />{label}
         </a>)}
       </nav>
     </aside>
     <div className="min-w-0">
       <header className="topbar">
-        <span className="text-sm font-medium text-muted">{pages.find(([id]) => id === activePage)[1]}</span>
+        <span className="text-sm font-medium text-muted">{navigation.find(([id]) => id === activePage)?.[1]}</span>
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <a href="#profile" className="flex min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 hover:bg-canvas" title="Profile and currency settings">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-tint text-xs font-semibold text-brand" aria-hidden="true">{initials}</span>
@@ -181,6 +193,9 @@ function Workspace({ token, user, api, onExpire, onSignOut, onUserUpdated }) {
         {activePage === 'profile' && <Profile user={user} api={api} onUserUpdated={onUserUpdated} />}
         {activePage === 'admin' && <AdminOverview api={api} />}
         {activePage === 'admin-users' && <AdminUsers api={api} />}
+        {activePage === 'admin-transactions' && <AdminActivity key="transactions" api={api} kind="transactions" />}
+        {activePage === 'admin-claims' && <AdminActivity key="claims" api={api} kind="claims" />}
+        {activePage === 'admin-offers' && <AdminOffers api={api} />}
         {activePage === 'admin-catalog' && <AdminCatalog api={api} />}
       </main>
     </div>

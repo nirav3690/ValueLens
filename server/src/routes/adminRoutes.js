@@ -4,9 +4,65 @@ const Card = require('../models/Card');
 const store = require('../models/inMemoryStore');
 const { getDbStatus } = require('../config/db');
 const reporting = require('../services/adminReporting');
+const { activity, reverseClaim } = require('../services/adminActivity');
+const { listOffers, saveOffer } = require('../services/rewardCatalog');
+const { randomUUID } = require('node:crypto');
 
 const router = express.Router();
 router.use(protect, requireAdmin);
+
+for (const kind of ['transactions', 'claims']) {
+  router.get('/' + kind, async (req, res, next) => {
+    try {
+      const options = {
+        search: typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '',
+        userId: typeof req.query.userId === 'string' ? req.query.userId : '',
+        page: Math.min(100000, Math.max(1, Number.parseInt(req.query.page, 10) || 1)), limit: 20,
+      };
+      res.json({ success: true, ...await activity(kind, options) });
+    } catch (error) { next(error); }
+  });
+}
+
+router.post('/claims/:userId/:id/reverse', async (req, res, next) => {
+  try {
+    const data = await reverseClaim(req.params.userId, req.params.id);
+    if (!data) return res.status(404).json({ success: false, message: 'Claim not found.' });
+    res.json({ success: true, data });
+  } catch (error) { next(error); }
+});
+
+router.get('/offers', async (req, res, next) => {
+  try { res.json({ success: true, data: await listOffers(true) }); } catch (error) { next(error); }
+});
+
+async function updateOffer(req, res, next) {
+  try {
+    const { title, description, category, valueUSD, points } = req.body;
+    if (typeof title !== 'string' || !title.trim() || title.length > 120 ||
+      typeof description !== 'string' || !description.trim() || description.length > 500 ||
+      !['travel', 'subscriptions', 'gift-cards', 'dining', 'cashback'].includes(category) ||
+      !Number.isFinite(valueUSD) || valueUSD < 0.01 || valueUSD > 1000000 ||
+      !Number.isSafeInteger(points) || points < 1 || points > 1000000000) {
+      return res.status(400).json({ success: false, message: 'Enter valid offer details, value, and whole-number points.' });
+    }
+    const create = !req.params.id;
+    const id = req.params.id || 'offer-' + randomUUID();
+    const data = await saveOffer(id, { title: title.trim(), description: description.trim(), category, valueUSD, points }, create);
+    if (!data) return res.status(404).json({ success: false, message: 'Offer not found.' });
+    res.status(create ? 201 : 200).json({ success: true, data });
+  } catch (error) { next(error); }
+}
+router.post('/offers', updateOffer);
+router.put('/offers/:id', updateOffer);
+router.patch('/offers/:id/availability', async (req, res, next) => {
+  try {
+    if (typeof req.body.archived !== 'boolean') return res.status(400).json({ success: false, message: 'Choose an availability status.' });
+    const data = await saveOffer(req.params.id, { archived: req.body.archived }, false);
+    if (!data) return res.status(404).json({ success: false, message: 'Offer not found.' });
+    res.json({ success: true, data });
+  } catch (error) { next(error); }
+});
 
 router.get('/overview', async (req, res, next) => {
   try {

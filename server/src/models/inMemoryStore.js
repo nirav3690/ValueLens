@@ -13,6 +13,7 @@ class InMemoryStore {
     this.transactions = [];
     this.benefitClaims = [];
     this.rewardWallets = new Map();
+    this.rewardOffers = require('../data/rewardOffers').offers.map(offer => ({ ...offer, archived: false }));
     this.nudges = [];
   }
 
@@ -23,6 +24,7 @@ class InMemoryStore {
     this.transactions = [];
     this.benefitClaims = [];
     this.rewardWallets = new Map();
+    this.rewardOffers = require('../data/rewardOffers').offers.map(offer => ({ ...offer, archived: false }));
     this.nudges = [];
   }
 

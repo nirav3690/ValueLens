@@ -3,7 +3,8 @@ const { randomUUID } = require('node:crypto');
 const { protect } = require('../middleware/auth');
 const { getDbStatus } = require('../config/db');
 const { getCreditUsage } = require('../services/benefitCycles');
-const { offers, pointsPerDollar } = require('../data/rewardOffers');
+const { pointsPerDollar } = require('../data/rewardOffers');
+const { listOffers } = require('../services/rewardCatalog');
 const { loadUserPortfolioData } = require('../controllers/analyticsController');
 const currencyService = require('../services/currencyService');
 const RewardWallet = require('../models/RewardWallet');
@@ -32,8 +33,8 @@ async function getWallet(userId, connected) {
   return existing || blankWallet;
 }
 
-function publicReceipt({ id, title, points, currency, value, claimedAt }) {
-  return { id, title, points, currency, value, claimedAt };
+function publicReceipt({ id, title, points, currency, value, claimedAt, status = 'claimed' }) {
+  return { id, title, points, currency, value, claimedAt, status };
 }
 
 function summarizeWallet(funding, wallet) {
@@ -55,10 +56,11 @@ async function getDisplayCurrency(user) {
 
 router.get('/', async (req, res, next) => {
   try {
-    const [funding, wallet, { currency, rate }] = await Promise.all([
+    const [funding, wallet, { currency, rate }, offers] = await Promise.all([
       getDemoPoints(req.user),
       getWallet(req.user._id, getDbStatus().isConnected),
       getDisplayCurrency(req.user),
+      listOffers(),
     ]);
     res.json({
       success: true, currency, ...summarizeWallet(funding, wallet),
@@ -93,6 +95,7 @@ function saveMemoryClaim(userId, pointsFromCredits, receipt) {
 router.post('/claims', async (req, res, next) => {
   try {
     const { offerId, requestId } = req.body;
+    const offers = await listOffers(true);
     const offer = offers.find(row => row.id === offerId);
     if (!offer || typeof requestId !== 'string' || !/^[\w-]{1,100}$/.test(requestId)) {
       return res.status(400).json({ success: false, message: 'Choose a valid demo offer and provide a claim request ID.' });
@@ -101,6 +104,9 @@ router.post('/claims', async (req, res, next) => {
     const userId = req.user._id;
     const connected = getDbStatus().isConnected;
     const [funding, existing] = await Promise.all([getDemoPoints(req.user), getWallet(userId, connected)]);
+    const previous = existing.receipts.find(row => row.requestId === requestId);
+    if (previous?.status === 'reversed') return res.status(409).json({ success: false, message: 'This claim was reversed. Choose an available offer to make a new claim.' });
+    if (offer.archived && !previous) return res.status(409).json({ success: false, message: 'This offer is no longer available.' });
     let wallet = existing;
     if (!existing.receipts.some(row => row.requestId === requestId) &&
       existing.spentPoints + offer.points <= funding.pointsFromCredits) {

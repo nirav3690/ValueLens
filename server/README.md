@@ -80,6 +80,13 @@ npm start
 | `GET` | `/api/admin/overview` | Admin | Platform account and activity totals plus recent registrations |
 | `GET` | `/api/admin/users` | Admin | Search accounts with `search` and `page`, returning 20 accounts per page |
 | `GET` | `/api/admin/users/:id` | Admin | Account profile, enrolled cards, and up to 10 recent transactions and demo claims |
+| `GET` | `/api/admin/transactions` | Admin | All-account transaction search with `search`, optional `userId`, and `page` |
+| `GET` | `/api/admin/claims` | Admin | All-account demo claim search with `search`, optional `userId`, and `page` |
+| `POST` | `/api/admin/claims/:userId/:id/reverse` | Admin | Reverse a demo claim and return its points once, retaining the receipt |
+| `GET` | `/api/admin/offers` | Admin | Available and removed demo reward offers |
+| `POST` | `/api/admin/offers` | Admin | Create an offer with title, description, category, valueUSD, and points |
+| `PUT` | `/api/admin/offers/:id` | Admin | Edit an offer, retaining the price recorded on previous receipts |
+| `PATCH` | `/api/admin/offers/:id/availability` | Admin | Remove or restore an offer using boolean `archived` |
 | `GET` | `/api/cards` | Public | Fetch master credit card catalog with preset benefits |
 | `GET` | `/api/cards/my-cards` | Bearer | Get cards currently in user's portfolio |
 | `POST` | `/api/cards/my-cards` | Bearer | Enroll a credit card into user's wallet |

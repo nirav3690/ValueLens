@@ -98,7 +98,7 @@ async function userDetails(id) {
       date: transaction.date, amount: transaction.amount, currency: transaction.currency,
       matched: Boolean(transaction.mappedBenefitId) })),
     recentDemoClaims: (rewardWallet?.receipts || []).slice(-10).reverse().map(receipt => ({
-      id: receipt.id, title: receipt.title, points: receipt.points, claimedAt: receipt.claimedAt,
+      id: receipt.id, title: receipt.title, points: receipt.points, claimedAt: receipt.claimedAt, status: receipt.status || 'claimed',
     })),
   };
 }

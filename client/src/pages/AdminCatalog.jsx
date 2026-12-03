@@ -155,10 +155,11 @@ function CatalogEditor({ card, api, onClose, onSaved }) {
         </div>
         {draft.benefits.map(benefit => <BenefitFields key={benefit.benefitId} benefit={benefit}
           onChange={(key, value) => updateBenefit(benefit.benefitId, key, value)}
-          onRemove={existing.has(benefit.benefitId) ? null : () => setDraft(current => ({
+          onRemove={() => setDraft(current => ({
             ...current, benefits: current.benefits.filter(row => row.benefitId !== benefit.benefitId),
           }))} />)}
       </div>
+      {[...existing].some(id => !draft.benefits.some(benefit => benefit.benefitId === id)) && <label className="flex items-start gap-2 rounded-lg bg-canvas p-3 text-sm text-muted"><input type="checkbox" required className="mt-1" /> Apply the removed benefits to this catalog card and its enrolled portfolios. Historical ledger records stay recorded.</label>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="modal-actions">
         <button type="button" className="button" disabled={busy} onClick={onClose}>Cancel</button>
@@ -216,7 +217,7 @@ function BenefitFields({ benefit, onChange, onRemove }) {
         </label>
       </div>
     </details>
-    {onRemove && <button type="button" className="text-link w-fit text-sm" onClick={onRemove}>Remove new benefit</button>}
+    {onRemove && <button type="button" className="text-link w-fit text-sm" onClick={onRemove} aria-label={'Remove benefit ' + (benefit.title || 'New benefit')}>Remove benefit</button>}
   </fieldset>
 }
 

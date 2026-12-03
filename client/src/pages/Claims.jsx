@@ -106,6 +106,7 @@ export function Claims({ api }) {
                 <ReceiptText size={17} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
                 <div>
                   <p className="text-sm font-semibold">{receipt.title}</p>
+                  {receipt.status === 'reversed' && <p className="mt-1 text-xs text-brand">Reversed · Demo points returned</p>}
                   <p className="mt-1 text-xs text-muted">{date.format(new Date(receipt.claimedAt))} · Ref {receipt.id.slice(0, 8).toUpperCase()}</p>
                 </div>
               </div>

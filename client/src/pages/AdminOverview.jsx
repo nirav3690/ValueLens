@@ -22,6 +22,15 @@ export function AdminOverview({ api }) {
     </PageHeading>
     <RequestState {...overview} fallback="The admin overview couldn’t be loaded." />
     {overview.data && <>
+      <section className="surface p-5" aria-labelledby="admin-controls-heading">
+        <h2 id="admin-controls-heading" className="font-semibold">Administration controls</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[
+          ['#admin-users', 'Users', 'Search accounts and inspect member activity.'],
+          ['#admin-transactions', 'All transactions', 'View purchases across member accounts.'],
+          ['#admin-claims', 'Claims management', 'Review redemptions and return demo points.'],
+          ['#admin-offers', 'Claim offers', 'Add, edit, remove, and restore reward offers.'],
+        ].map(([href, title, description]) => <a key={href} href={href} className="rounded-xl border border-line p-4 hover:bg-canvas"><h3 className="text-sm font-semibold text-brand">{title} →</h3><p className="mt-2 text-xs leading-relaxed text-muted">{description}</p></a>)}</div>
+      </section>
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Platform totals">
         {stats.map(([label, key, Icon]) => <article key={key} className="surface p-5">
           <Icon size={19} className="mb-4 text-brand" aria-hidden="true" />

@@ -400,6 +400,37 @@ const runApiTests = async () => {
     assert.equal(otherWallet.history.length, 0);
     console.log('✓ 17. Simulated rewards, pricing, retries, point limits, history, and account isolation verified.');
 
+    for (const route of ['/admin/transactions', '/admin/claims', '/admin/offers']) {
+      await assert.rejects(axios.get(baseUrl + route, rewardsHeaders), { status: 403 });
+    }
+    const globalTransactions = (await axios.get(baseUrl + '/admin/transactions?search=DoorDash', adminHeaders)).data;
+    assert(globalTransactions.data.some(row => row.user.email === 'nirav.dev@valuelens.com'));
+    const globalClaims = (await axios.get(baseUrl + '/admin/claims?search=rewards%40example.test', adminHeaders)).data;
+    assert.equal(globalClaims.total, 13);
+    const reverseUrl = baseUrl + '/admin/claims/' + rewardMember.user.id + '/' + cashback.receipt.id + '/reverse';
+    await assert.rejects(axios.post(reverseUrl, {}, rewardsHeaders), { status: 403 });
+    const reversed = await Promise.all([axios.post(reverseUrl, {}, adminHeaders), axios.post(reverseUrl, {}, adminHeaders)]);
+    assert(reversed.every(result => result.data.data.status === 'reversed'));
+    assert.equal((await axios.get(baseUrl + '/rewards', rewardsHeaders)).data.pointsBalance, 1000);
+    await assert.rejects(claimReward('cashback', 'cashback-one'), { status: 409 });
+    const customOffer = { title: 'Test train offer', description: 'A configurable test reward', category: 'travel', valueUSD: 5, points: 500 };
+    const offer = (await axios.post(baseUrl + '/admin/offers', customOffer, adminHeaders)).data.data;
+    await axios.put(baseUrl + '/admin/offers/' + offer.id, { ...customOffer, title: 'Updated train offer' }, adminHeaders);
+    const customClaim = (await claimReward(offer.id, 'custom-offer-one')).data;
+    await axios.patch(baseUrl + '/admin/offers/' + offer.id + '/availability', { archived: true }, adminHeaders);
+    assert(!(await axios.get(baseUrl + '/rewards', rewardsHeaders)).data.offers.some(row => row.id === offer.id));
+    await assert.rejects(claimReward(offer.id, 'custom-offer-two'), { status: 409 });
+    assert.equal((await claimReward(offer.id, 'custom-offer-one')).data.receipt.id, customClaim.receipt.id);
+    await axios.patch(baseUrl + '/admin/offers/' + offer.id + '/availability', { archived: false }, adminHeaders);
+    assert((await axios.get(baseUrl + '/rewards', rewardsHeaders)).data.offers.some(row => row.id === offer.id));
+    await assert.rejects(axios.post(baseUrl + '/admin/offers', { ...customOffer, points: -1 }, adminHeaders), { status: 400 });
+    await axios.put(baseUrl + '/admin/cards/' + catalogCard._id, { ...template, benefits: [] }, adminHeaders);
+    const updatedBenefits = (await axios.get(baseUrl + '/benefits', authHeaders)).data.data;
+    assert.equal(updatedBenefits.find(card => card.id === enrollment._id).benefits.length, 0);
+    assert(inMemoryStore.getClaimsForUser(regRes.data.user.id).some(claim => claim.benefitId === 'test-lounge'));
+    console.log('Admin cross-account activity, offer lifecycle, benefit removal, and idempotent demo-claim reversal passed.');
+
+
     console.log('All REST API checks passed.');
     console.log('======================================================\n');
   } catch (err) {

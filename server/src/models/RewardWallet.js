@@ -9,6 +9,8 @@ const receiptSchema = new mongoose.Schema({
   currency: { type: String, required: true },
   value: { type: Number, required: true, min: 0 },
   claimedAt: { type: Date, required: true },
+  status: { type: String, enum: ['claimed', 'reversed'], default: 'claimed' },
+  reversedAt: Date,
 }, { _id: false });
 
 const walletSchema = new mongoose.Schema({

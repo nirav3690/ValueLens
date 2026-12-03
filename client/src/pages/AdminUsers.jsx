@@ -83,7 +83,7 @@ function UserDetails({ api, user, onClose }) {
         {data.recentTransactions.length ? <ul className="divide-y divide-line">{data.recentTransactions.map(transaction => <li key={transaction.id} className="flex flex-wrap justify-between gap-2 py-2"><div><p>{transaction.merchant}</p><p className="mt-1 text-xs text-muted">{joinedDate(transaction.date)} · {transaction.matched ? 'Benefit matched' : 'No benefit matched'}</p></div><span className="tabular-nums">{currencyFormatter(transaction.currency)(transaction.amount)}</span></li>)}</ul> : <p className="text-muted">No transactions recorded.</p>}
       </section>
       <section><h3 className="mb-2 font-semibold">Latest demo claims</h3>
-        {data.recentDemoClaims.length ? <ul className="divide-y divide-line">{data.recentDemoClaims.map(claim => <li key={claim.id} className="flex flex-wrap justify-between gap-2 py-2"><div><p>{claim.title}</p><p className="mt-1 text-xs text-muted">{joinedDate(claim.claimedAt)}</p></div><span>{claim.points.toLocaleString()} pts</span></li>)}</ul> : <p className="text-muted">No demo rewards claimed.</p>}
+        {data.recentDemoClaims.length ? <ul className="divide-y divide-line">{data.recentDemoClaims.map(claim => <li key={claim.id} className="flex flex-wrap justify-between gap-2 py-2"><div><p>{claim.title}</p><p className="mt-1 text-xs text-muted">{joinedDate(claim.claimedAt)} · {claim.status}</p></div><span>{claim.points.toLocaleString()} pts</span></li>)}</ul> : <p className="text-muted">No demo rewards claimed.</p>}
       </section>
       <p className="text-xs text-muted">{data.benefitRecords} benefit ledger records. Activity lists show up to 10 recent entries each.</p>
     </div>}
