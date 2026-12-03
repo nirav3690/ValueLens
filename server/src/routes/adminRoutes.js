@@ -3,9 +3,38 @@ const { protect, requireAdmin } = require('../middleware/auth');
 const Card = require('../models/Card');
 const store = require('../models/inMemoryStore');
 const { getDbStatus } = require('../config/db');
+const reporting = require('../services/adminReporting');
 
 const router = express.Router();
 router.use(protect, requireAdmin);
+
+router.get('/overview', async (req, res, next) => {
+  try {
+    res.json({ success: true, data: await reporting.overview() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/users', async (req, res, next) => {
+  try {
+    const page = Math.min(100000, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
+    res.json({ success: true, ...await reporting.directory({ search, page, limit: 20 }) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/users/:id', async (req, res, next) => {
+  try {
+    const data = await reporting.userDetails(req.params.id);
+    if (!data) return res.status(404).json({ success: false, message: 'User account not found.' });
+    res.json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+});
 
 router.get('/cards', async (req, res, next) => {
   try {

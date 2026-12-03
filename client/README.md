@@ -19,7 +19,7 @@ Vite forwards `/api` requests to http://127.0.0.1:5000 by default. Set `VALUELEN
 - **Benefits** shows cycle balances and reset dates in UTC. Recording a lounge visit updates the current cycle and the analytics dashboard.
 - **Claims** is a separate simulated rewards catalog for travel, dining, gift cards, subscriptions, and cashback. Claim a sample offer to see the points balance and recent claims update. Each US dollar in unused statement credits represents 100 demo points, with claim costs deducted from that balance.
 - **My cards** shows each card’s annual fee, value used, and net value in the reporting currency.
-- **Admin catalog** appears for administrators. It supports creating, editing, archiving, and restoring templates and editing benefit rules. See the server README for administrator setup.
+- **Admin overview** shows account, enrollment, transaction, catalog, and demo redemption totals with recent registrations. **Users** provides a searchable account directory and account details with recent activity. **Admin catalog** supports creating, editing, archiving, and restoring templates and editing benefit rules. All three pages require an administrator role. See the server README for administrator setup.
 
 The analytics fixture is available on the development server at `/?demo=1`. Production builds exclude the fixture.
 

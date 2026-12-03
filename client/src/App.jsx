@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { Bell, CreditCard, Gift, LayoutDashboard, LogOut, ReceiptText, ShieldCheck, Ticket, User } from 'lucide-react'
+import { Bell, CreditCard, Gift, LayoutDashboard, LogOut, ReceiptText, ShieldCheck, Ticket, User, Users, Library } from 'lucide-react'
 import { Auth } from './Auth.jsx'
 import { Landing } from './pages/Landing.jsx'
 import { Brand, RequestState } from './components/ui.jsx'
@@ -7,6 +7,8 @@ import { Cards } from './pages/Cards.jsx'
 import { Benefits } from './pages/Benefits.jsx'
 import { Claims } from './pages/Claims.jsx'
 import { AdminCatalog } from './pages/AdminCatalog.jsx'
+import { AdminOverview } from './pages/AdminOverview.jsx'
+import { AdminUsers } from './pages/AdminUsers.jsx'
 import { Profile } from './pages/Profile.jsx'
 import { Recommendations } from './pages/Recommendations.jsx'
 import { Transactions } from './pages/Transactions.jsx'
@@ -25,7 +27,9 @@ const pages = [
   ['transactions', 'Transactions', ReceiptText],
   ['recommendations', 'Recommendations', Bell],
   ['profile', 'Profile', User],
-  ['admin', 'Admin catalog', ShieldCheck],
+  ['admin', 'Admin overview', ShieldCheck],
+  ['admin-users', 'Users', Users],
+  ['admin-catalog', 'Admin catalog', Library],
 ]
 
 function storedToken() {
@@ -97,7 +101,7 @@ export function App() {
   if (!publicRoute || ['home', 'features', 'how-it-works'].includes(publicRoute)) return <Landing signedIn={!!token} />
   if (!token) return <Auth key={publicRoute === 'signup' ? 'signup' : 'signin'} initialRegister={publicRoute === 'signup'} notice={notice} onAuthenticated={(token, user) => {
     setSession({ token, user })
-    if (!pages.some(([id]) => id === window.location.hash.slice(1))) window.location.hash = 'overview'
+    if (!pages.some(([id]) => id === window.location.hash.slice(1))) window.location.hash = user.role === 'admin' ? 'admin' : 'overview'
   }} />
   if (!user) return <main className="mx-auto grid max-w-md gap-5 px-5 py-16">
     <Brand />
@@ -123,7 +127,7 @@ function Workspace({ token, user, api, onExpire, onSignOut, onUserUpdated }) {
   const name = user.name.trim()
   const initials = name.split(/\s+/).slice(0, 2).map(word => word.charAt(0).toUpperCase()).join('') || 'U'
   const admin = user.role === 'admin'
-  const activePage = page === 'admin' && !admin ? 'overview' : page
+  const activePage = page.startsWith('admin') && !admin ? 'overview' : page
   useEffect(() => {
     const sync = () => {
       setPage(currentPage())
@@ -141,7 +145,7 @@ function Workspace({ token, user, api, onExpire, onSignOut, onUserUpdated }) {
     <aside className="sidebar">
       <a href="#overview" className="sidebar-brand w-fit rounded-lg"><Brand /></a>
       <nav aria-label="Main navigation" className="workspace-nav">
-        {pages.filter(([id]) => id !== 'admin' || admin).map(([id, label, Icon]) => <a key={id} href={'#' + id} aria-current={activePage === id ? 'page' : undefined}>
+        {pages.filter(([id]) => !id.startsWith('admin') || admin).map(([id, label, Icon]) => <a key={id} href={'#' + id} aria-current={activePage === id ? 'page' : undefined}>
           <Icon size={18} strokeWidth={1.8} aria-hidden="true" />{label}
         </a>)}
       </nav>
@@ -175,7 +179,9 @@ function Workspace({ token, user, api, onExpire, onSignOut, onUserUpdated }) {
         {activePage === 'transactions' && <Transactions api={api} defaultCurrency={user.preferredCurrency} />}
         {activePage === 'recommendations' && <Recommendations api={api} />}
         {activePage === 'profile' && <Profile user={user} api={api} onUserUpdated={onUserUpdated} />}
-        {activePage === 'admin' && <AdminCatalog api={api} />}
+        {activePage === 'admin' && <AdminOverview api={api} />}
+        {activePage === 'admin-users' && <AdminUsers api={api} />}
+        {activePage === 'admin-catalog' && <AdminCatalog api={api} />}
       </main>
     </div>
   </div>

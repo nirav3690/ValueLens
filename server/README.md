@@ -77,6 +77,9 @@ npm start
 | `POST` | `/api/auth/login` | Public | Authenticate user, returns JWT token |
 | `GET` | `/api/auth/me` | Bearer | Retrieve authenticated user profile |
 | `PUT` | `/api/auth/preferences` | Bearer | Update user currency preference |
+| `GET` | `/api/admin/overview` | Admin | Platform account and activity totals plus recent registrations |
+| `GET` | `/api/admin/users` | Admin | Search accounts with `search` and `page`, returning 20 accounts per page |
+| `GET` | `/api/admin/users/:id` | Admin | Account profile, enrolled cards, and up to 10 recent transactions and demo claims |
 | `GET` | `/api/cards` | Public | Fetch master credit card catalog with preset benefits |
 | `GET` | `/api/cards/my-cards` | Bearer | Get cards currently in user's portfolio |
 | `POST` | `/api/cards/my-cards` | Bearer | Enroll a credit card into user's wallet |

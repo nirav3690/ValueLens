@@ -314,6 +314,28 @@ const runApiTests = async () => {
     await assert.rejects(axios.get(`${baseUrl}/admin/cards`), { status: 401 });
     inMemoryStore.updateUser(admin.data.user.id, { role: 'admin' });
 
+    for (const route of ['/admin/overview', '/admin/users', '/admin/users/' + admin.data.user.id]) {
+      await assert.rejects(axios.get(baseUrl + route), { status: 401 });
+      await assert.rejects(axios.get(baseUrl + route, authHeaders), { status: 403 });
+    }
+    const overview = (await axios.get(baseUrl + '/admin/overview', adminHeaders)).data.data;
+    assert.equal(overview.users, inMemoryStore.users.length);
+    assert.equal(overview.transactions, inMemoryStore.transactions.length);
+    const directory = (await axios.get(baseUrl + '/admin/users?search=Catalog%20Test', adminHeaders)).data;
+    assert.equal(directory.total, 1);
+    assert.equal(directory.users[0].id, admin.data.user.id);
+    assert(!('password' in directory.users[0]));
+    const detail = (await axios.get(baseUrl + '/admin/users/' + admin.data.user.id, adminHeaders)).data.data;
+    assert.equal(detail.user.email, 'catalog@example.test');
+    assert(!('password' in detail.user));
+    assert.deepEqual(detail.recentTransactions, []);
+    assert.equal((await axios.get(baseUrl + '/admin/users?search=%5B.*%5D', adminHeaders)).data.total, 0);
+    const secondPage = (await axios.get(baseUrl + '/admin/users?page=2', adminHeaders)).data;
+    assert.deepEqual(secondPage.users, []);
+    await assert.rejects(axios.get(baseUrl + '/admin/users/missing-user', adminHeaders), { status: 404 });
+    console.log('Administrator overview, user search, pagination, account details, and access boundaries verified.');
+
+
     const template = {
       name: 'Catalog Test Card', issuer: 'Catalog Bank', annualFee: 85,
       benefits: [{ benefitId: 'test-lounge', title: 'Test Lounge', category: 'lounge_visit',
